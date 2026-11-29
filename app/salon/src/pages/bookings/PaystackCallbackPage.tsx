@@ -6,11 +6,14 @@ import { bookingsApi } from "@/features/bookings";
 
 type PaymentStatus = "success" | "failed" | "cancelled" | "pending" | "unknown";
 
+const COUNTDOWN_SECONDS = 5;
+
 export default function PaystackCallbackPage() {
   const navigate = useNavigate();
   const [status, setStatus] = useState<PaymentStatus>("pending");
   const [reference, setReference] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [countdown, setCountdown] = useState(COUNTDOWN_SECONDS);
   const [appointment, setAppointment] = useState<any>(null);
   const [detail, setDetail] = useState<any>(null);
 
@@ -47,6 +50,9 @@ export default function PaystackCallbackPage() {
               packagePrice: null,
               totalPrice: Number(appt.price || 0),
             });
+          } else if (res.data?.appointment_id) {
+            setAppointment({ id: res.data.appointment_id, status: "scheduled" });
+            setDetail({ totalPrice: Number(res.data?.amount || 0) });
           }
         } else if (s === "failed") setStatus("failed");
         else if (s === "cancelled" || s === "abandoned") setStatus("cancelled");
@@ -64,15 +70,28 @@ export default function PaystackCallbackPage() {
     };
   }, []);
 
+  // Live countdown + auto-redirect only when payment succeeded.
   useEffect(() => {
-    if (status !== "success" || !appointment) return;
-    const t = setTimeout(() => {
-      navigate("/bookings/confirmation", {
-        state: { booking: appointment, detail },
-      });
-    }, 10000);
+    if (status !== "success") return;
+    if (countdown <= 0) {
+      if (appointment?.id) {
+        navigate("/bookings/confirmation", { state: { booking: appointment, detail } });
+      } else {
+        navigate("/bookings", { replace: true });
+      }
+      return;
+    }
+    const t = setTimeout(() => setCountdown((c) => c - 1), 1000);
     return () => clearTimeout(t);
-  }, [status, appointment, detail, navigate]);
+  }, [status, countdown, appointment, detail, navigate]);
+
+  const goNow = () => {
+    if (appointment?.id) {
+      navigate("/bookings/confirmation", { state: { booking: appointment, detail } });
+    } else {
+      navigate("/bookings", { replace: true });
+    }
+  };
 
   if (loading) {
     return (
@@ -87,7 +106,7 @@ export default function PaystackCallbackPage() {
   const isPending = status === "pending";
   const title = isSuccess ? "Payment Successful" : isPending ? "Payment Processing" : "Payment Not Completed";
   const subtitle = isSuccess
-    ? "Your payment was received. Your appointment has been created and is marked as paid. Redirecting to confirmation in 10 seconds…"
+    ? `Payment received. Redirecting to your booking confirmation in ${countdown}s…`
     : isPending
       ? "We are still confirming your payment with Paystack. This usually resolves within a minute — check your bookings shortly."
       : "The payment was not completed. If you were charged, contact support with the reference below.";
@@ -108,7 +127,9 @@ export default function PaystackCallbackPage() {
             </Stack>
           )}
           <Stack gap="3" pt="6" mt="4">
-            <Button flex="1" colorPalette="green" variant="solid" onClick={() => window.location.href = "/bookings"}>Go to Bookings</Button>
+            <Button flex="1" colorPalette="green" variant="solid" onClick={goNow}>
+              {isSuccess && countdown > 0 ? `Continue now (${countdown})` : "Go to Bookings"}
+            </Button>
           </Stack>
         </Card.Root>
       </Stack>

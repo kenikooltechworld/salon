@@ -9,6 +9,7 @@ from .invoice import Invoice
 from .notification import Notification
 from .payment import Payment
 from .pricing_plan import PricingPlan
+from .refund import Refund
 from .role import Role
 from .service import Service
 from .service_addon import ServiceAddon
@@ -37,6 +38,7 @@ __all__ = [
     "Notification",
     "Payment",
     "PricingPlan",
+    "Refund",
     "Role",
     "Service",
     "ServiceAddon",

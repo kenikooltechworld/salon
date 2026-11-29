@@ -1,6 +1,7 @@
 """Appointment service."""
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -17,6 +18,10 @@ from app.models.staff import Staff
 from app.models.user import User
 from app.schemas.appointment import AppointmentCreate, AppointmentUpdate
 from app.services.availability_service import AvailabilityService
+from app.services.payment_service import PaymentService
+from app.services.refund_service import RefundService
+
+logger = logging.getLogger(__name__)
 
 _APPT_STATUSES = {"scheduled", "confirmed", "in_progress", "completed", "cancelled", "no_show"}
 _ALLOWED_STATUS_TRANSITIONS = {
@@ -193,8 +198,10 @@ class AppointmentService:
         if new_status == "cancelled":
             appt.cancelled_at = payload.get("cancelled_at") or now
             appt.cancelled_by = payload.get("cancelled_by") or appt.cancelled_by
-        if new_status == "no_show" and not payload.get("no_show_reason") and not appt.no_show_reason:
-            appt.no_show_reason = "Marked as no-show"
+        if new_status == "no_show":
+            if not appt.marked_no_show_at and not appt.no_show_reason:
+                appt.no_show_reason = "Marked as no-show"
+            appt.marked_no_show_at = now
         for field, value in payload.items():
             if field in {"cancelled_at", "cancelled_by"}:
                 continue
@@ -203,9 +210,45 @@ class AppointmentService:
             appt.cancelled_at = payload["cancelled_at"]
         if "cancelled_by" in payload and payload["cancelled_by"] is not None:
             appt.cancelled_by = payload["cancelled_by"]
+
         await self.session.flush()
         await self.session.refresh(appt)
+
+        if new_status in {"cancelled", "no_show"} and appt.payment_id:
+            await self._process_refund_for_appointment(tenant_id, appt)
+
         return appt
+
+    async def _process_refund_for_appointment(self, tenant_id: uuid.UUID, appt: Appointment) -> None:
+        """Process a refund for a cancelled / no-show appointment when a successful payment exists."""
+        try:
+            if not appt.payment_id:
+                return
+            try:
+                payment_uuid = uuid.UUID(str(appt.payment_id))
+            except (ValueError, TypeError):
+                logger.warning(f"Appointment {appt.id} has invalid payment_id: {appt.payment_id}")
+                return
+
+            payment = await PaymentService(self.session).get(tenant_id, payment_uuid)
+            if payment is None or payment.status != "success":
+                return
+
+            amount = appt.price if appt.price is not None else payment.amount
+            reason = (
+                f"Appointment cancelled: {appt.cancellation_reason or 'No reason provided'}"
+                if appt.status == "cancelled"
+                else f"Appointment marked as no-show: {appt.no_show_reason or 'No reason provided'}"
+            )
+            await RefundService(self.session).create_refund(
+                payment_id=payment_uuid,
+                amount=amount,
+                reason=reason,
+            )
+            logger.info(f"Refund created for appointment {appt.id} (status={appt.status})")
+        except Exception as e:
+            # Don't fail the status update / cancel / no-show action because of refund failure
+            logger.error(f"Error processing refund for appointment {appt.id}: {e}")
 
     async def delete(self, tenant_id: uuid.UUID, appointment_id: uuid.UUID) -> bool:
         appt = await self.get(tenant_id, appointment_id)
