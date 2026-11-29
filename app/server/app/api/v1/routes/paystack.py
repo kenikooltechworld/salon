@@ -341,6 +341,7 @@ async def verify_payment(
     if paystack_status == "success":
         try:
             appointment = await create_appointment_from_payment_metadata(current_user.tenant_id, payment, session)
+            await session.commit()
         except Exception:
             logger.exception(f"Deferred appointment creation failed for payment {payment.id}")
 

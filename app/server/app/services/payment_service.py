@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.appointment import Appointment
 from app.models.payment import Payment
 from app.schemas.payment import PaymentCreate, PaymentUpdate
 
@@ -25,12 +26,28 @@ async def create_appointment_from_payment_metadata(
     metadata = payment.metadata_ or {}
     booking_meta = metadata.get("booking_meta") or {}
 
-    if booking_meta.get("appointment_id") or metadata.get("appointment_id"):
-        return None
-
-    payload = booking_meta.get("payload")
+    payload = booking_meta.get("payload") or metadata.get("booking_meta", {}).get("payload")
     if not payload:
         return None
+
+    appointment_id = booking_meta.get("appointment_id") or metadata.get("appointment_id")
+
+    # Only short-circuit if appointment_id is a valid UUID and the appointment exists.
+    # Draft IDs like "draft-xxx" are NOT valid UUIDs, so we proceed to create from payload.
+    if appointment_id:
+        try:
+            appt_id = uuid.UUID(str(appointment_id))
+        except (ValueError, TypeError):
+            appt_id = None
+        if appt_id is not None:
+            appt = (
+                await session.execute(select(Appointment).where(Appointment.id == appt_id))
+            ).scalar_one_or_none()
+            if appt:
+                appt.payment_status = "paid"
+                appt.payment_id = str(payment.id)
+                await session.flush()
+                return appt
 
     data = AppointmentCreate(**payload)
     appt = await AppointmentService(session).create(tenant_id, data)
@@ -38,8 +55,9 @@ async def create_appointment_from_payment_metadata(
     appt.payment_id = str(payment.id)
     await session.flush()
 
-    booking_meta["appointment_id"] = str(appt.id)
-    new_metadata = {**metadata, "booking_meta": booking_meta, "appointment_id": str(appt.id)}
+    new_booking_meta = booking_meta.copy()
+    new_booking_meta["appointment_id"] = str(appt.id)
+    new_metadata = {**metadata, "booking_meta": new_booking_meta, "appointment_id": str(appt.id)}
     payment.metadata_ = new_metadata
     await session.flush()
     await session.refresh(payment)

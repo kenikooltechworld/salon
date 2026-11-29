@@ -65,17 +65,6 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    origins = settings.cors_origins_list
-    allow_credentials = origins != ["*"]
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=origins,
-        allow_origin_regex=settings.cors_origin_regex,
-        allow_credentials=allow_credentials,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
-
     @app.middleware("http")
     async def subdomain_tenant_middleware(request: Request, call_next):
         try:
@@ -99,6 +88,27 @@ def create_app() -> FastAPI:
         except HTTPException as e:
             return JSONResponse(status_code=e.status_code, content={"detail": e.detail})
         return await call_next(request)
+
+    # CORS must be OUTERMOST (added last) so it wraps ALL responses,
+    # including early returns from csrf/subdomain middleware.
+    origins = settings.cors_origins_list
+    allow_credentials = origins != ["*"]
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=origins,
+        allow_origin_regex=settings.cors_origin_regex,
+        allow_credentials=allow_credentials,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    from fastapi.responses import JSONResponse
+
+    @app.exception_handler(Exception)
+    async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+        # Return via JSONResponse so the response flows back through the
+        # (now-outer) CORS middleware and error responses still carry headers.
+        return JSONResponse(status_code=500, content={"detail": "Internal server error"})
 
     app.include_router(root_router)
     app.include_router(api_router, prefix=settings.api_prefix)
