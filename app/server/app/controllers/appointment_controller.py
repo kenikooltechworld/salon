@@ -99,7 +99,18 @@ class AppointmentController:
         except Exception:
             pass
 
-        base.update({"customer": customer, "service": service, "staff": staff_data})
+        payment_method = None
+        if item.payment_id:
+            try:
+                payment_uuid = uuid.UUID(str(item.payment_id))
+                from app.models.payment import Payment as PaymentModel
+                pmt = (await self.session.execute(select(PaymentModel).where(PaymentModel.id == payment_uuid, PaymentModel.tenant_id == tenant_id))).scalar_one_or_none()
+                if pmt:
+                    payment_method = pmt.payment_method
+            except Exception:
+                pass
+
+        base.update({"customer": customer, "service": service, "staff": staff_data, "payment_method": payment_method})
         return AppointmentDetailRead(**base)
 
     async def update(self, tenant_id: uuid.UUID, actor_id: uuid.UUID, appointment_id: uuid.UUID, data: AppointmentUpdate) -> AppointmentRead:

@@ -20,6 +20,7 @@ export interface Booking {
   guest_phone?: string | null;
   payment_option?: string | null;
   payment_status?: string | null;
+  payment_method?: string | null;
   cancellation_reason?: string | null;
   no_show_reason?: string | null;
   cancelled_at?: string | null;

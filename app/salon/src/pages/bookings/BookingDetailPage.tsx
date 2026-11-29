@@ -102,6 +102,7 @@ export default function BookingDetailPage() {
               <Info label="Time" value={`${new Date(b.start_time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} - ${new Date(b.end_time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`} />
               <Info label="Payment option" value={b.payment_option?.replace(/_/g, " ")} />
               <Info label="Payment status" value={b.payment_status?.replace(/_/g, " ")} />
+              {b.payment_method && <Info label="Payment method" value={b.payment_method.replace(/_/g, " ")} />}
               {b.guest_email && <Info label="Guest email" value={b.guest_email} />}
               {b.guest_phone && <Info label="Guest phone" value={b.guest_phone} />}
             </Grid>

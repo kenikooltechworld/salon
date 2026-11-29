@@ -22,6 +22,7 @@ interface PaymentMethodsModalProps {
   onClose: () => void;
   booking: ModalBooking;
   bookingPayload?: Record<string, unknown> | null;
+  defaultMethod?: "cash" | "transfer" | "card";
   onCollected?: (booking: any) => void;
 }
 
@@ -50,7 +51,7 @@ function MethodCard({ value, title, desc, icon, color, selected, onSelect }: { v
   );
 }
 
-export default function PaymentMethodsModal({ open, onClose, booking, bookingPayload, onCollected }: PaymentMethodsModalProps) {
+export default function PaymentMethodsModal({ open, onClose, booking, bookingPayload, defaultMethod = "card", onCollected }: PaymentMethodsModalProps) {
   const customerEmail = booking.is_guest ? (booking.guest_email ?? "") : (booking.customer?.email ?? "");
   const customerName = booking.is_guest
     ? (booking.guest_name ?? undefined)
@@ -59,14 +60,21 @@ export default function PaymentMethodsModal({ open, onClose, booking, bookingPay
   const createM = useCreateBooking();
   const collectM = useCollectBookingPayment();
   const initM = useInitializePayment();
-  const [method, setMethod] = useState<Method>("cash");
+  const [method, setMethod] = useState<Method>(defaultMethod);
 
   const handleCollectCash = async () => {
     try {
-      const res = await createM.mutateAsync(bookingPayload as any);
-      const created = (res as any)?.data ?? res;
-      await collectM.mutateAsync({ id: created.id, payload: { payment_method: "cash", amount: booking.amount } });
-      onCollected?.(created);
+      if (bookingPayload) {
+        // Creation flow: create the appointment first, then record the cash payment.
+        const res = await createM.mutateAsync(bookingPayload as any);
+        const created = (res as any)?.data ?? res;
+        await collectM.mutateAsync({ id: created.id, payload: { payment_method: "cash", amount: booking.amount } });
+        onCollected?.(created);
+      } else {
+        // Existing booking: record the cash payment directly.
+        const res = await collectM.mutateAsync({ id: booking.id, payload: { payment_method: "cash", amount: booking.amount } });
+        onCollected?.((res as any)?.data ?? res);
+      }
       onClose();
     } catch (e: any) {
       toaster.create({ title: "Collection failed", description: e?.response?.data?.detail || e?.message, type: "error" });

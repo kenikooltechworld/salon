@@ -48,6 +48,7 @@ export default function BookingCreatePage() {
     guest_name: "", guest_email: "", guest_phone: "",
     service_id: "", staff_id: "", date: todayStr(), slot: "", notes: "",
     payment_option: "later" as "now" | "later", payment_status: "pending",
+    payment_method: "card" as "cash" | "transfer" | "card",
     addon_ids: [] as string[], package_id: "" as string,
   });
 
@@ -324,6 +325,11 @@ export default function BookingCreatePage() {
           <Field.Root><Field.Label><LuCreditCard /> Payment option</Field.Label><NativeSelect.Root><NativeSelect.Field value={form.payment_option} onChange={(e) => setForm({ ...form, payment_option: e.target.value as "now" | "later" })}><option value="later">Pay later</option><option value="now">Pay now</option></NativeSelect.Field><NativeSelect.Indicator /></NativeSelect.Root></Field.Root>
           <Field.Root><Field.Label>Payment status</Field.Label><NativeSelect.Root><NativeSelect.Field value={form.payment_status} onChange={(e) => setForm({ ...form, payment_status: e.target.value })}><option value="pending">Pending</option><option value="paid">Paid</option><option value="failed">Failed</option><option value="refunded">Refunded</option></NativeSelect.Field><NativeSelect.Indicator /></NativeSelect.Root></Field.Root>
         </Grid>
+        {form.payment_option === "now" && (
+          <Grid templateColumns={{ base: "1fr", md: "1fr 1fr" }} gap="4">
+            <Field.Root><Field.Label>Payment method</Field.Label><NativeSelect.Root><NativeSelect.Field value={form.payment_method} onChange={(e) => setForm({ ...form, payment_method: e.target.value as "cash" | "transfer" | "card" })}><option value="cash">Cash</option><option value="transfer">Bank Transfer</option><option value="card">Card (Paystack)</option></NativeSelect.Field><NativeSelect.Indicator /></NativeSelect.Root></Field.Root>
+          </Grid>
+        )}
         <Field.Root><Field.Label>Notes</Field.Label><Textarea rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Any special requests or notes" /></Field.Root>
       </Stack>}
     </Card.Body></Card.Root>
@@ -343,6 +349,7 @@ export default function BookingCreatePage() {
         }}
         booking={pendingPay}
         bookingPayload={pendingBookingPayload}
+        defaultMethod={form.payment_method}
       />
     )}
   </Stack>;

@@ -127,6 +127,7 @@ class AppointmentRead(BaseModel):
     guest_phone: Optional[str] = None
     payment_option: Optional[str] = None
     payment_status: Optional[str] = None
+    payment_method: Optional[AppointmentPaymentMethod] = None
     cancellation_reason: Optional[str] = None
     no_show_reason: Optional[str] = None
     cancelled_at: Optional[datetime] = None
