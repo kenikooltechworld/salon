@@ -135,6 +135,9 @@ class AppointmentNotificationService:
             "email_reminders_enabled": email_reminders_enabled,
             "owner_email": owner_email,
             "service_name": service_name,
+            "logo_url": tenant.logo_url if tenant else None,
+            "primary_color": tenant.primary_color if tenant else None,
+            "secondary_color": tenant.secondary_color if tenant else None,
         }
 
     def _localize(self, dt: datetime, tenant: Tenant | None) -> str:
@@ -194,6 +197,9 @@ class AppointmentNotificationService:
             start_time_local=start_local,
             end_time_local=end_local,
             subdomain_url=sub,
+            logo_url=r.get("logo_url"),
+            primary_color=r.get("primary_color") or "#0b6cfb",
+            secondary_color=r.get("secondary_color") or "#FFFFFF",
         )
         await self._send(r["customer_email"], "Appointment Confirmation", html)
         if r["staff_email"] and r.get("email_reminders_enabled", True):
@@ -215,6 +221,9 @@ class AppointmentNotificationService:
             start_time_local=start_local,
             end_time_local=end_local,
             subdomain_url=sub,
+            logo_url=r.get("logo_url"),
+            primary_color=r.get("primary_color") or "#0b6cfb",
+            secondary_color=r.get("secondary_color") or "#FFFFFF",
         )
         await self._send(r["customer_email"], "Appointment Confirmed", html)
         if r["staff_email"] and r.get("email_reminders_enabled", True):
@@ -234,6 +243,9 @@ class AppointmentNotificationService:
             start_time_local=start_local,
             cancellation_reason=reason or "No reason provided",
             subdomain_url=sub,
+            logo_url=r.get("logo_url"),
+            primary_color=r.get("primary_color") or "#0b6cfb",
+            secondary_color=r.get("secondary_color") or "#FFFFFF",
         )
         await self._send(r["customer_email"], "Appointment Cancelled", html)
         if r["staff_email"]:
@@ -251,6 +263,9 @@ class AppointmentNotificationService:
             staff_name=r["staff_name"],
             no_show_reason=reason or "Marked as no-show",
             subdomain_url=sub,
+            logo_url=r.get("logo_url"),
+            primary_color=r.get("primary_color") or "#f59e0b",
+            secondary_color=r.get("secondary_color") or "#FFFFFF",
         )
         await self._send(r["customer_email"], "Appointment No-Show", html)
         if r["staff_email"]:
@@ -271,6 +286,9 @@ class AppointmentNotificationService:
             start_time_local=start_local,
             end_time_local=end_local,
             subdomain_url=sub,
+            logo_url=r.get("logo_url"),
+            primary_color=r.get("primary_color") or "#0b6cfb",
+            secondary_color=r.get("secondary_color") or "#FFFFFF",
         )
         await self._send(r["customer_email"], "Appointment Completed", html)
         if r["staff_email"]:
@@ -295,6 +313,9 @@ class AppointmentNotificationService:
             new_start_local=new_start,
             new_end_local=new_end,
             subdomain_url=sub,
+            logo_url=r.get("logo_url"),
+            primary_color=r.get("primary_color") or "#0b6cfb",
+            secondary_color=r.get("secondary_color") or "#FFFFFF",
         )
         await self._send(r["customer_email"], "Appointment Rescheduled", html)
         if r["staff_email"] and r.get("email_reminders_enabled", True):
@@ -314,6 +335,9 @@ class AppointmentNotificationService:
             start_time_local=start_local,
             hours_before=hours_before,
             subdomain_url=sub,
+            logo_url=r.get("logo_url"),
+            primary_color=r.get("primary_color") or "#0b6cfb",
+            secondary_color=r.get("secondary_color") or "#FFFFFF",
         )
         await self._send(r["customer_email"], f"{hours_before}h Reminder: Your Appointment", html)
         if r["staff_email"] and r.get("email_reminders_enabled", True):

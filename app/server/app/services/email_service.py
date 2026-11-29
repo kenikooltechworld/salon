@@ -21,7 +21,15 @@ def _platform_logo_url() -> str:
     return f"{frontend}/kenikool_salon_logo.png" if frontend else DEFAULT_PLATFORM_LOGO_URL
 
 
-def wrap_email_html(title: str, body_html: str, *, logo_url: str | None = None, preheader: str | None = None) -> str:
+def wrap_email_html(
+    title: str,
+    body_html: str,
+    *,
+    logo_url: str | None = None,
+    preheader: str | None = None,
+    primary_color: str = "#0b6cfb",
+    secondary_color: str = "#FFFFFF",
+) -> str:
     logo = (logo_url or _platform_logo_url() or "").strip()
     preheader_html = (
         f'<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">{preheader}</div>'
@@ -34,9 +42,9 @@ def wrap_email_html(title: str, body_html: str, *, logo_url: str | None = None, 
         else ""
     )
     return f"""
-    <div style="font-family:Arial,sans-serif;background:#f6f7fb;padding:24px">
+    <div style="font-family:Arial,sans-serif;background:#f6f7fb;padding:32px">
       {preheader_html}
-      <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;padding:24px">
+      <div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;padding:32px">
         {logo_html}
         <h2 style="margin:0 0 16px;color:#111827;font-size:24px;line-height:1.3">{title}</h2>
         <div style="color:#374151;font-size:15px;line-height:1.6">
@@ -115,7 +123,14 @@ def password_reset_email_html(code: str) -> str:
     )
 
 
-def welcome_email_html(owner_name: str, salon_name: str, login_url: str, primary_color: str = "#0b6cfb", secondary_color: str = "#FFFFFF") -> str:
+def welcome_email_html(
+    owner_name: str,
+    salon_name: str,
+    login_url: str,
+    primary_color: str = "#0b6cfb",
+    secondary_color: str = "#FFFFFF",
+    logo_url: str | None = None,
+) -> str:
     safe_owner = owner_name or "there"
     safe_salon = salon_name or "your salon"
     return wrap_email_html(
@@ -127,22 +142,40 @@ def welcome_email_html(owner_name: str, salon_name: str, login_url: str, primary
       <p style="color:#555;font-size:14px">If you did not create this account, please contact support.</p>
       """,
         preheader=f"Your salon {safe_salon} is ready",
+        primary_color=primary_color,
+        secondary_color=secondary_color,
+        logo_url=logo_url,
     )
-def account_recovery_email_html(link: str, ttl_hours: int) -> str:
+def account_recovery_email_html(link: str, ttl_hours: int, *, primary_color: str = "#0b6cfb", secondary_color: str = "#FFFFFF") -> str:
     return wrap_email_html(
         "Recover your salon account",
         f"""
       <p>We received a request to recover your Kenikool Salon account.</p>
-      <p><a href="{link}" style="display:inline-block;padding:12px 18px;background:#0b6cfb;color:#fff;text-decoration:none;border-radius:8px">Recover account</a></p>
+      <p><a href="{link}" style="display:inline-block;padding:12px 18px;background:{primary_color};color:#fff;text-decoration:none;border-radius:8px">Recover account</a></p>
       <p style="color:#555;font-size:14px">Or copy this link:<br><span style="word-break:break-all">{link}</span></p>
       <p style="color:#555;font-size:14px">This link expires in {ttl_hours} hours. If you did not request this, ignore this email.</p>
     """,
+        primary_color=primary_color,
+        secondary_color=secondary_color,
     )
 
 # Appointment email templates
 
 
-def appointment_confirmation_email_html(*, customer_name: str, guest_name: str | None, salon_name: str, service_name: str, staff_name: str, start_time_local: str, end_time_local: str, subdomain_url: str) -> str:
+def appointment_confirmation_email_html(
+    *,
+    customer_name: str,
+    guest_name: str | None,
+    salon_name: str,
+    service_name: str,
+    staff_name: str,
+    start_time_local: str,
+    end_time_local: str,
+    subdomain_url: str,
+    logo_url: str | None = None,
+    primary_color: str = "#0b6cfb",
+    secondary_color: str = "#FFFFFF",
+) -> str:
     safe_customer = customer_name or ""
     safe_guest = guest_name or ""
     safe_staff = staff_name or "your staff"
@@ -151,20 +184,36 @@ def appointment_confirmation_email_html(*, customer_name: str, guest_name: str |
         f"""
       <p>Hi {safe_customer},</p>
       <p>Your appointment has been confirmed.</p>
-      <div style="background:#f9fafb;border-left:4px solid #0b6cfb;padding:20px;margin:25px 0">
+      <div style="background:#f9fafb;border-left:4px solid {primary_color};padding:20px;margin:25px 0">
         <p><strong>Salon:</strong> {salon_name}</p>
         <p><strong>Service:</strong> {service_name}</p>
         <p><strong>Staff:</strong> {safe_staff}</p>
         <p><strong>Date & Time:</strong> {start_time_local} - {end_time_local}</p>
       </div>
       <p>Please arrive 10 minutes before your appointment time.</p>
-      <p><a href="{subdomain_url}/booking/confirm" style="display:inline-block;padding:12px 18px;background:#0b6cfb;color:#fff;text-decoration:none;border-radius:8px">View Details</a></p>
+      <p><a href="{subdomain_url}/booking/confirm" style="display:inline-block;padding:12px 18px;background:{primary_color};color:#fff;text-decoration:none;border-radius:8px">View Details</a></p>
       """,
         preheader="Your appointment is confirmed",
+        primary_color=primary_color,
+        secondary_color=secondary_color,
+        logo_url=logo_url,
     )
 
 
-def appointment_cancellation_email_html(*, customer_name: str, guest_name: str | None, salon_name: str, service_name: str | None, staff_name: str | None, start_time_local: str | None, cancellation_reason: str, subdomain_url: str) -> str:
+def appointment_cancellation_email_html(
+    *,
+    customer_name: str,
+    guest_name: str | None,
+    salon_name: str,
+    service_name: str | None,
+    staff_name: str | None,
+    start_time_local: str | None,
+    cancellation_reason: str,
+    subdomain_url: str,
+    logo_url: str | None = None,
+    primary_color: str = "#0b6cfb",
+    secondary_color: str = "#FFFFFF",
+) -> str:
     safe_customer = customer_name or ""
     safe_guest = guest_name or ""
     safe_staff = staff_name or "your staff"
@@ -184,10 +233,25 @@ def appointment_cancellation_email_html(*, customer_name: str, guest_name: str |
       <p>Would you like to rebook? <a href="{subdomain_url}/booking" style="display:inline-block;padding:12px 18px;background:#10b981;color:#fff;text-decoration:none;border-radius:8px">Book Appointment</a></p>
       """,
         preheader="Your appointment was cancelled",
+        primary_color=primary_color,
+        secondary_color=secondary_color,
+        logo_url=logo_url,
     )
 
 
-def appointment_no_show_email_html(*, customer_name: str, guest_name: str | None, salon_name: str, service_name: str | None, staff_name: str | None, no_show_reason: str, subdomain_url: str) -> str:
+def appointment_no_show_email_html(
+    *,
+    customer_name: str,
+    guest_name: str | None,
+    salon_name: str,
+    service_name: str | None,
+    staff_name: str | None,
+    no_show_reason: str,
+    subdomain_url: str,
+    logo_url: str | None = None,
+    primary_color: str = "#f59e0b",
+    secondary_color: str = "#FFFFFF",
+) -> str:
     safe_customer = customer_name or ""
     safe_guest = guest_name or ""
     safe_staff = staff_name or "your staff"
@@ -197,7 +261,7 @@ def appointment_no_show_email_html(*, customer_name: str, guest_name: str | None
         f"""
       <p>Hi {safe_customer},</p>
       <p>Your appointment has been marked as a no-show.</p>
-      <div style="background:#f9fafb;border-left:4px solid #f59e0b;padding:20px;margin:25px 0">
+      <div style="background:#f9fafb;border-left:4px solid {primary_color};padding:20px;margin:25px 0">
         <p><strong>Salon:</strong> {salon_name}</p>
         <p><strong>Service:</strong> {safe_service}</p>
         <p><strong>Staff:</strong> {safe_staff}</p>
@@ -206,10 +270,26 @@ def appointment_no_show_email_html(*, customer_name: str, guest_name: str | None
       <p>Would you like to reschedule? <a href="{subdomain_url}/booking" style="display:inline-block;padding:12px 18px;background:#10b981;color:#fff;text-decoration:none;border-radius:8px">Book Appointment</a></p>
       """,
         preheader="Your appointment was marked as no-show",
+        primary_color=primary_color,
+        secondary_color=secondary_color,
+        logo_url=logo_url,
     )
 
 
-def appointment_completion_email_html(*, customer_name: str, guest_name: str | None, salon_name: str, service_name: str | None, staff_name: str | None, start_time_local: str | None, end_time_local: str | None, subdomain_url: str) -> str:
+def appointment_completion_email_html(
+    *,
+    customer_name: str,
+    guest_name: str | None,
+    salon_name: str,
+    service_name: str | None,
+    staff_name: str | None,
+    start_time_local: str | None,
+    end_time_local: str | None,
+    subdomain_url: str,
+    logo_url: str | None = None,
+    primary_color: str = "#0b6cfb",
+    secondary_color: str = "#FFFFFF",
+) -> str:
     safe_customer = customer_name or ""
     safe_guest = guest_name or ""
     safe_staff = staff_name or "your staff"
@@ -231,10 +311,26 @@ def appointment_completion_email_html(*, customer_name: str, guest_name: str | N
       <p>Would you like to leave a review? <a href="{subdomain_url}/review" style="display:inline-block;padding:12px 18px;background:#10b981;color:#fff;text-decoration:none;border-radius:8px">Leave a Review</a></p>
       """,
         preheader="Your appointment was completed",
+        primary_color=primary_color,
+        secondary_color=secondary_color,
+        logo_url=logo_url,
     )
 
 
-def appointment_reminder_email_html(*, customer_name: str, guest_name: str | None, salon_name: str, service_name: str | None, staff_name: str | None, start_time_local: str, hours_before: int, subdomain_url: str) -> str:
+def appointment_reminder_email_html(
+    *,
+    customer_name: str,
+    guest_name: str | None,
+    salon_name: str,
+    service_name: str | None,
+    staff_name: str | None,
+    start_time_local: str,
+    hours_before: int,
+    subdomain_url: str,
+    logo_url: str | None = None,
+    primary_color: str = "#0b6cfb",
+    secondary_color: str = "#FFFFFF",
+) -> str:
     safe_customer = customer_name or ""
     safe_guest = guest_name or ""
     safe_staff = staff_name or "your staff"
@@ -244,7 +340,7 @@ def appointment_reminder_email_html(*, customer_name: str, guest_name: str | Non
         f"""
       <p>Hi {safe_customer},</p>
       <p>This is a reminder about your upcoming appointment.</p>
-      <div style="background:#f9fafb;border-left:4px solid #3b82f6;padding:20px;margin:25px 0">
+      <div style="background:#f9fafb;border-left:4px solid {primary_color};padding:20px;margin:25px 0">
         <p><strong>Salon:</strong> {salon_name}</p>
         <p><strong>Service:</strong> {safe_service}</p>
         <p><strong>Staff:</strong> {safe_staff}</p>
@@ -254,10 +350,28 @@ def appointment_reminder_email_html(*, customer_name: str, guest_name: str | Non
       <p>We look forward to seeing you!</p>
       """,
         preheader=f"Reminder: Your appointment in {hours_before}h",
+        primary_color=primary_color,
+        secondary_color=secondary_color,
+        logo_url=logo_url,
     )
 
 
-def appointment_rescheduled_email_html(*, customer_name: str, guest_name: str | None, salon_name: str, service_name: str | None, staff_name: str | None, old_start_local: str, old_end_local: str, new_start_local: str, new_end_local: str, subdomain_url: str) -> str:
+def appointment_rescheduled_email_html(
+    *,
+    customer_name: str,
+    guest_name: str | None,
+    salon_name: str,
+    service_name: str | None,
+    staff_name: str | None,
+    old_start_local: str,
+    old_end_local: str,
+    new_start_local: str,
+    new_end_local: str,
+    subdomain_url: str,
+    logo_url: str | None = None,
+    primary_color: str = "#0b6cfb",
+    secondary_color: str = "#FFFFFF",
+) -> str:
     safe_customer = customer_name or ""
     safe_guest = guest_name or ""
     safe_staff = staff_name or "your staff"
@@ -278,4 +392,7 @@ def appointment_rescheduled_email_html(*, customer_name: str, guest_name: str | 
       <a href="{subdomain_url}/booking/confirm" style="display:inline-block;padding:12px 18px;background:#8b5cf6;color:#fff;text-decoration:none;border-radius:8px">View Appointment</a>
       """,
         preheader="Your appointment was rescheduled",
+        primary_color=primary_color,
+        secondary_color=secondary_color,
+        logo_url=logo_url,
     )
