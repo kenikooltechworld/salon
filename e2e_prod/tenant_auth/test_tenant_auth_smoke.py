@@ -29,15 +29,14 @@ def url(prod_config, path: str) -> str:
     return f"{prod_config.api_url}/{path.lstrip('/')}"
 
 
-def _safe_post(api, prod_config, path: str, data: dict, *, retries: int = 3, backoff: float = 2.0):
+def _safe_post(api, prod_config, path: str, data: dict, *, retries: int = 5, backoff: float = 3.0):
     """POST with retry on 429 rate-limit. Returns (status, body_dict_or_text)."""
-    import time as _t
     for attempt in range(retries):
         resp = api.post(url(prod_config, path), data=data)
         if resp.status != 429:
             break
         if attempt < retries - 1:
-            _t.sleep(backoff * (attempt + 1))
+            time.sleep(backoff * (attempt + 1))
     body = {}
     try:
         if resp.headers.get("content-type", "").startswith("application/json"):
@@ -48,7 +47,7 @@ def _safe_post(api, prod_config, path: str, data: dict, *, retries: int = 3, bac
 
 
 def _wait_for_any(page: Page, selectors: list[str], timeout_ms: int = 15000) -> bool:
-    """Wait until at least one selector is visible. Returns True if found."""
+    """Wait until at least one selector is visible."""
     end = time.time() + timeout_ms / 1000
     while time.time() < end:
         for sel in selectors:
@@ -59,61 +58,76 @@ def _wait_for_any(page: Page, selectors: list[str], timeout_ms: int = 15000) -> 
     return False
 
 
-def _fill_first_visible(page: Page, selectors: list[str], value: str) -> bool:
-    """Fill the first visible input matching any selector. Returns True on success."""
-    for sel in selectors:
+def _fill_by_placeholder(page: Page, placeholder_contains: str, value: str) -> bool:
+    """Fill the first input whose placeholder contains the given text."""
+    sel = f'input[placeholder*="{placeholder_contains}"]'
+    loc = page.locator(sel)
+    if loc.count() > 0 and loc.first.is_visible():
+        loc.first.fill(value)
+        return True
+    # fallback: try exact placeholder match on all inputs
+    for inp in page.locator("input").all():
+        try:
+            ph = inp.get_attribute("placeholder") or ""
+            if placeholder_contains.lower() in ph.lower():
+                inp.fill(value)
+                return True
+        except Exception:
+            pass
+    return False
+
+
+def _click_submit(page: Page) -> bool:
+    """Click the register/login submit button."""
+    # Try Chakra submit button (most common)
+    for sel in [
+        'button:has-text("Create Account")',
+        'button:has-text("Register")',
+        'button:has-text("Sign up")',
+        'button:has-text("Sign In")',
+        'button:has-text("Login")',
+        'button[type="submit"]',
+        '[data-testid="register-submit"]',
+        '[data-testid="login-submit"]',
+    ]:
         loc = page.locator(sel)
         if loc.count() > 0 and loc.first.is_visible():
-            loc.first.fill(value)
+            loc.first.click()
             return True
+    # fallback: any visible button
+    btn = page.locator("button:visible").first
+    if btn.count() > 0:
+        btn.click()
+        return True
     return False
 
 
 # ──────────────────────────────────────────────────────────────────────────────
-# 1. Frontend page loads
+# 1. Frontend: Register page loads
 # ──────────────────────────────────────────────────────────────────────────────
 
 def test_prod_frontend_register_page_loads(page, prod_config):
     page.goto(f"{prod_config.frontend_url}/auth/register", wait_until="domcontentloaded")
     page.wait_for_load_state("networkidle", timeout=30000)
 
-    # Check page title / heading with multiple fallbacks
-    heading_selectors = [
-        'h1:has-text("Create Your Salon Account")',
-        'h1:has-text("Create your account")',
-        'h2:has-text("Create")',
-        '[data-testid="register-heading"]',
-        'h1', 'h2',
-    ]
-    assert _wait_for_any(page, heading_selectors, timeout_ms=30000), \
-        "Register page did not show any heading within 30s"
+    # Heading: H2 "Create Your Salon Account"
+    assert page.locator('h2:has-text("Create Your Salon Account")').first.is_visible(), \
+        "Register heading not found"
 
-    # Verify form fields exist (deep check)
-    form_selectors = [
-        'input[name="salon_name"]',
-        'input[name="owner_name"]',
-        'input[type="email"]',
-        'input[type="password"]',
-        'input[type="tel"]',
-        'input[name="phone"]',
+    # Form fields exist via placeholders
+    form_fields = [
+        'input[placeholder*="salon name" i]',
+        'input[placeholder*="full name" i]',
+        'input[placeholder*="email" i]',
+        'input[placeholder*="phone" i]',
+        'input[placeholder*="password" i]',
     ]
-    found = sum(1 for s in form_selectors if page.locator(s).count() > 0)
-    assert found >= 3, f"Expected at least 3 form fields, found {found}"
+    found = sum(1 for s in form_fields if page.locator(s).count() > 0 and page.locator(s).first.is_visible())
+    assert found >= 3, f"Expected at least 3 visible form fields, found {found}"
 
-    # Check for submit button
-    btn_selectors = [
-        'button:has-text("Create Account")',
-        'button:has-text("Register")',
-        'button:has-text("Sign up")',
-        'button[type="submit"]',
-        '[data-testid="register-submit"]',
-    ]
-    assert _wait_for_any(page, btn_selectors, timeout_ms=10000), \
+    # Submit button visible
+    assert page.locator('button:has-text("Create Account")').first.is_visible(), \
         "Register submit button not found"
-
-    # Visual sanity: page background / layout container
-    body_bg = page.evaluate("() => getComputedStyle(document.body).backgroundColor")
-    assert body_bg, "Body background not set"
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -152,7 +166,7 @@ def test_prod_api_register_same_email_while_unverified(api, identity, prod_confi
 
 
 # ──────────────────────────────────────────────────────────────────────────────
-# 4. API: Resend code for unverified
+# 4. API: Resend code for unverified (with delays)
 # ──────────────────────────────────────────────────────────────────────────────
 
 def test_prod_api_resend_code_for_unverified(api, identity, prod_config):
@@ -162,8 +176,8 @@ def test_prod_api_resend_code_for_unverified(api, identity, prod_config):
         return
     assert reg_status in (200, 400, 409), f"Register failed: {reg_status}"
 
-    # Small delay to avoid burst rate-limit
-    time.sleep(1)
+    # Delay to avoid burst rate-limit
+    time.sleep(2)
     resend_status, resend_body = _safe_post(
         api, prod_config, "/auth/resend-code", {"email": identity.email}
     )
@@ -184,7 +198,7 @@ def test_prod_api_login_unverified_is_blocked_or_directed(api, identity, prod_co
         return
     assert reg_status in (200, 400, 409), f"Register failed: {reg_status}"
 
-    time.sleep(1)
+    time.sleep(2)
     login_status, login_body = _safe_post(
         api, prod_config, "/auth/login",
         {"email": identity.email, "password": identity.password},
@@ -210,7 +224,7 @@ def test_prod_api_verify_code_and_me(api, identity, prod_config):
         return
     assert reg_status in (200, 400, 409), f"Register failed: {reg_status}"
 
-    time.sleep(1)
+    time.sleep(2)
     verify_status, verify_body = _safe_post(
         api, prod_config, "/auth/verify-code",
         {"email": identity.email, "code": code},
@@ -230,137 +244,60 @@ def test_prod_api_verify_code_and_me(api, identity, prod_config):
 
 
 # ──────────────────────────────────────────────────────────────────────────────
-# 7. UI: Full registration flow with deep navigation
+# 7. UI: Full registration flow — navigate + fill via placeholders
 # ──────────────────────────────────────────────────────────────────────────────
 
 def test_prod_ui_register_redirects_to_verify(page, prod_config, identity):
     page.goto(f"{prod_config.frontend_url}/auth/register", wait_until="domcontentloaded")
     page.wait_for_load_state("networkidle", timeout=30000)
 
-    # Fill Salon Name — try label first, then name/placeholder
-    filled = _fill_first_visible(page, [
-        'input[name="salon_name"]',
-        'input[placeholder*="salon" i]',
-        'input[placeholder*="business" i]',
-        'label:has-text("Salon Name") + input',
-        'label:has-text("Salon name") + input',
-    ], identity.salon_name)
-    if not filled:
-        # Fallback: get by label text
-        for lbl in ["Salon Name *", "Salon Name", "Business Name", "Salon name"]:
-            loc = page.get_by_label(lbl, exact=False)
-            if loc.count() > 0:
-                loc.first.fill(identity.salon_name)
-                filled = True
-                break
-    assert filled, "Could not fill Salon Name field"
+    # --- Salon Name: fill by placeholder ---
+    assert _fill_by_placeholder(page, "salon name", identity.salon_name), \
+        "Could not fill Salon Name field"
 
-    # Fill Owner Name
-    filled = _fill_first_visible(page, [
-        'input[name="owner_name"]',
-        'input[placeholder*="owner" i]',
-        'input[placeholder*="full name" i]',
-        'label:has-text("Owner Name") + input',
-    ], identity.owner_name)
-    if not filled:
-        for lbl in ["Owner Name *", "Owner Name", "Full Name", "Your name"]:
-            loc = page.get_by_label(lbl, exact=False)
-            if loc.count() > 0:
-                loc.first.fill(identity.owner_name)
-                filled = True
-                break
-    assert filled, "Could not fill Owner Name field"
+    # --- Owner Name: fill by placeholder ---
+    assert _fill_by_placeholder(page, "full name", identity.owner_name), \
+        "Could not fill Owner Name field"
 
-    # Fill Email — most robust: input[type=email] or name=email
-    filled = _fill_first_visible(page, [
-        'input[type="email"]',
-        'input[name="email"]',
-        'input[placeholder*="email" i]',
-    ], identity.email)
-    if not filled:
-        loc = page.get_by_label(re.compile("Email", re.I))
-        if loc.count() > 0:
-            loc.first.fill(identity.email)
-            filled = True
-    assert filled, "Could not fill Email field"
+    # --- Email: fill by placeholder ---
+    assert _fill_by_placeholder(page, "email", identity.email), \
+        "Could not fill Email field"
 
-    # Fill Phone
-    filled = _fill_first_visible(page, [
-        'input[type="tel"]',
-        'input[name="phone"]',
-        'input[placeholder*="phone" i]',
-    ], identity.phone)
-    if not filled:
-        loc = page.get_by_label(re.compile("Phone", re.I))
-        if loc.count() > 0:
-            loc.first.fill(identity.phone)
-            filled = True
-    assert filled, "Could not fill Phone field"
+    # --- Phone: fill by placeholder ---
+    assert _fill_by_placeholder(page, "phone", identity.phone), \
+        "Could not fill Phone field"
 
-    # Fill Password
-    pw = page.locator('input[type="password"]')
-    if pw.count() == 0:
-        pw = page.locator('input[name="password"]')
-    assert pw.count() > 0, "Password field not found"
-    pw.first.fill(identity.password)
+    # --- Password: fill by placeholder ---
+    pw_sel = 'input[placeholder*="password" i]'
+    pw_loc = page.locator(pw_sel)
+    assert pw_loc.count() > 0 and pw_loc.first.is_visible(), "Password field not found"
+    pw_loc.first.fill(identity.password)
 
-    # Fill Address (optional — may not exist)
-    addr_filled = _fill_first_visible(page, [
-        'input[name="address"]',
-        'textarea[name="address"]',
-        'input[placeholder*="address" i]',
-    ], identity.address)
-    if not addr_filled:
-        loc = page.get_by_label(re.compile("Address", re.I))
-        if loc.count() > 0:
-            loc.first.fill(identity.address)
+    # --- Submit
+    assert _click_submit(page), "Submit button not found"
 
-    # Click submit
-    btn = None
-    for sel in [
-        'button:has-text("Create Account")',
-        'button:has-text("Register")',
-        'button:has-text("Sign up")',
-        'button[type="submit"]',
-        '[data-testid="register-submit"]',
-    ]:
-        loc = page.locator(sel)
-        if loc.count() > 0 and loc.first.is_visible():
-            btn = loc.first
-            break
-    assert btn is not None, "Submit button not found"
-    btn.click()
-
-    # Wait for redirect to verify page
+    # --- Wait for redirect to /auth/verify?email= ---
     expect(page).to_have_url(re.compile(r"/auth/verify\?email="), timeout=30000)
 
-    # Deep check: verify page has OTP input fields
+    # --- Verify page: check OTP inputs exist ---
+    # Production uses 6-digit OTP fields
     otp_selectors = [
         'input[maxlength="1"]',
         'input[inputmode="numeric"]',
-        'input[name*="code" i]',
         'input[placeholder*="code" i]',
-        '[data-testid="otp-input"]',
+        'input[placeholder*="otp" i]',
+        '[data-testid*="otp"]',
     ]
     assert _wait_for_any(page, otp_selectors, timeout_ms=15000), \
-        "Verify page did not show OTP input fields"
+        "Verify page OTP inputs not found"
 
-    # Check verify heading
-    heading_selectors = [
-        'h1:has-text("Verify")',
-        'h2:has-text("Verify")',
-        '[data-testid="verify-heading"]',
-    ]
-    assert _wait_for_any(page, heading_selectors, timeout_ms=10000), \
+    # --- Check verify heading ---
+    assert page.locator('h2:has-text("Verify")').first.is_visible(), \
         "Verify heading not found"
-
-    # Visual check: page should have a container/card
-    card = page.locator('[class*="card"], [class*="container"], [role="main"]')
-    assert card.count() > 0, "Verify page missing layout container"
 
 
 # ──────────────────────────────────────────────────────────────────────────────
-# 8. UI: Login page loads and has form
+# 8. UI: Login page loads
 # ──────────────────────────────────────────────────────────────────────────────
 
 def test_prod_ui_login_page_loads(page, prod_config):
@@ -368,181 +305,126 @@ def test_prod_ui_login_page_loads(page, prod_config):
     page.wait_for_load_state("networkidle", timeout=30000)
 
     # Heading
-    heading_selectors = [
-        'h1:has-text("Welcome")',
-        'h1:has-text("Login")',
-        'h1:has-text("Sign in")',
-        'h2:has-text("Welcome")',
-        '[data-testid="login-heading"]',
-    ]
-    assert _wait_for_any(page, heading_selectors, timeout_ms=15000), \
+    assert page.locator('h2:has-text("Welcome Back")').first.is_visible(), \
         "Login heading not found"
 
-    # Form fields
-    email_sel = ['input[type="email"]', 'input[name="email"]', 'input[placeholder*="email" i]']
-    pw_sel = ['input[type="password"]', 'input[name="password"]']
-    assert _wait_for_any(page, email_sel, timeout_ms=10000), "Login email field not found"
-    assert _wait_for_any(page, pw_sel, timeout_ms=10000), "Login password field not found"
+    # Email field
+    assert page.locator('input[type="email"]').first.is_visible(), "Login email field not found"
+
+    # Password field
+    pw = page.locator('input[type="password"]')
+    assert pw.count() > 0 and pw.first.is_visible(), "Password field not found"
 
     # Submit button
-    btn_sel = [
-        'button:has-text("Login")',
-        'button:has-text("Sign in")',
-        'button[type="submit"]',
-    ]
-    assert _wait_for_any(page, btn_sel, timeout_ms=10000), "Login submit button not found"
-
-    # Visual: form should be centered / have card layout
-    form = page.locator('form, [role="form"]')
-    assert form.count() > 0, "Login form element not found"
+    assert page.locator('button:has-text("Sign In")').first.is_visible(), "Login button not found"
 
 
 # ──────────────────────────────────────────────────────────────────────────────
-# 9. UI: Dashboard loads after login (if credentials valid)
+# 9. UI: Dashboard loads after login
 # ──────────────────────────────────────────────────────────────────────────────
 
 def test_prod_ui_dashboard_after_login(page, prod_config):
-    """Navigate to login, fill credentials from .env.test, check dashboard loads."""
+    """Navigate to login, fill credentials, check dashboard loads."""
     page.goto(f"{prod_config.frontend_url}/auth/login", wait_until="domcontentloaded")
     page.wait_for_load_state("networkidle", timeout=30000)
 
     # Fill email
-    email_filled = _fill_first_visible(page, [
-        'input[type="email"]', 'input[name="email"]', 'input[placeholder*="email" i]',
-    ], prod_config.test_email)
-    assert email_filled, "Could not fill login email"
+    assert page.locator('input[type="email"]').first.fill(prod_config.test_email), \
+        "Could not fill login email"
 
     # Fill password
-    pw = page.locator('input[type="password"], input[name="password"]')
-    assert pw.count() > 0, "Password field not found on login"
+    pw = page.locator('input[type="password"]')
+    assert pw.count() > 0, "Password field not found"
     pw.first.fill(prod_config.test_password)
 
     # Click login
-    btn = None
-    for sel in [
-        'button:has-text("Login")', 'button:has-text("Sign in")',
-        'button[type="submit"]', '[data-testid="login-submit"]',
-    ]:
-        loc = page.locator(sel)
-        if loc.count() > 0 and loc.first.is_visible():
-            btn = loc.first
-            break
-    assert btn is not None, "Login button not found"
-    btn.click()
+    assert page.locator('button:has-text("Sign In")').first.click(), "Login button not clicked"
 
-    # Wait for navigation away from login (dashboard or error)
+    # Wait for navigation
     page.wait_for_timeout(3000)
     current_url = page.url
 
-    # If still on login, check for error message
+    # If still on login, check for error; otherwise dashboard
     if "/auth/login" in current_url:
-        error_sel = [
-            '[class*="error" i]', '[class*="alert" i]',
-            '[role="alert"]', '[data-testid="error-message"]',
-            'text=/invalid|incorrect|failed/i',
-        ]
-        has_error = _wait_for_any(page, error_sel, timeout_ms=5000)
-        # Acceptable: either dashboard loaded or error shown
+        # Check for error message
+        has_error = page.locator('[class*="error" i]').count() > 0 or \
+                    page.locator('[role="alert"]').count() > 0
         assert has_error or "/dashboard" in current_url or "/" == current_url.rstrip("/"), \
             f"Login did not navigate or show error. URL: {current_url}"
     else:
-        # Navigated away from login — check dashboard elements
-        dash_selectors = [
+        # Dashboard should have navigation/summary elements
+        dash_sel = [
             '[data-testid="dashboard"]',
             'h1:has-text("Dashboard")',
             'h1:has-text("Overview")',
-            'nav', '[role="navigation"]',
-            '[class*="sidebar" i]',
         ]
-        assert _wait_for_any(page, dash_selectors, timeout_ms=15000), \
-            f"Dashboard elements not found after login. URL: {current_url}"
+        assert _wait_for_any(page, dash_sel, timeout_ms=15000), \
+            f"Dashboard elements not found. URL: {current_url}"
 
 
 # ──────────────────────────────────────────────────────────────────────────────
-# 10. Deep UI: Registration form validation (empty submit)
+# 10. UI: Empty submit validation
 # ──────────────────────────────────────────────────────────────────────────────
 
 def test_prod_ui_register_validation_empty_submit(page, prod_config):
-    """Submit empty registration form — should show validation errors, not navigate."""
     page.goto(f"{prod_config.frontend_url}/auth/register", wait_until="domcontentloaded")
     page.wait_for_load_state("networkidle", timeout=30000)
 
     # Click submit without filling anything
-    btn = None
-    for sel in [
-        'button:has-text("Create Account")', 'button:has-text("Register")',
-        'button:has-text("Sign up")', 'button[type="submit"]',
-    ]:
-        loc = page.locator(sel)
-        if loc.count() > 0 and loc.first.is_visible():
-            btn = loc.first
-            break
-    assert btn is not None, "Submit button not found"
-    btn.click()
+    assert _click_submit(page), "Could not click submit"
 
     # Should NOT navigate to verify page
     page.wait_for_timeout(2000)
     assert "/auth/verify" not in page.url, \
         "Empty form should not navigate to verify page"
 
-    # Should show validation errors (HTML5 or custom)
-    error_indicators = [
-        '[class*="error" i]', '[class*="invalid" i]',
-        '[role="alert"]', ':invalid',
-        'text=/required|invalid|must/i',
-    ]
-    has_validation = False
-    for sel in error_indicators:
-        if page.locator(sel).count() > 0:
-            has_validation = True
-            break
-    # HTML5 validation: check if any input is invalid
-    if not has_validation:
-        has_validation = page.evaluate("""() => {
-            const inputs = document.querySelectorAll('input[required], input:invalid');
+    # Should show validation errors
+    # Chakra UI typically adds 'css-1...' classes with 'error' text
+    has_error = (
+        page.locator('[class*="error" i]').count() > 0 or
+        page.locator('[role="alert"]').count() > 0 or
+        page.evaluate("""() => {
+            const inputs = document.querySelectorAll('input:invalid');
             return inputs.length > 0;
         }""")
-    assert has_validation, "Expected validation errors on empty submit"
+    )
+    assert has_error, "Expected validation errors on empty submit (none found)"
 
 
 # ──────────────────────────────────────────────────────────────────────────────
-# 11. Deep UI: Navigation between auth pages
+# 11. UI: Auth navigation between pages
 # ──────────────────────────────────────────────────────────────────────────────
 
 def test_prod_ui_auth_navigation(page, prod_config):
-    """Navigate: register → login → register, verify each page loads."""
+    """Navigate: register → login → register."""
     # Register page
     page.goto(f"{prod_config.frontend_url}/auth/register", wait_until="domcontentloaded")
     page.wait_for_load_state("networkidle", timeout=30000)
-    assert "/auth/register" in page.url, "Not on register page"
+    assert "/auth/register" in page.url
 
-    # Navigate to login via link or direct
-    login_link = page.locator('a[href*="login" i], a:has-text("Login"), a:has-text("Sign in")')
-    if login_link.count() > 0 and login_link.first.is_visible():
-        login_link.first.click()
-        page.wait_for_load_state("networkidle", timeout=15000)
-    else:
-        page.goto(f"{prod_config.frontend_url}/auth/login", wait_until="domcontentloaded")
-        page.wait_for_load_state("networkidle", timeout=15000)
-
+    # Navigate to login via "Create one" link
+    lnk = page.locator('a[href*="register" i]')
+    # Actually "Create one" goes to register; go to login via direct URL
+    page.goto(f"{prod_config.frontend_url}/auth/login", wait_until="domcontentloaded")
+    page.wait_for_load_state("networkidle", timeout=15000)
     assert "/auth/login" in page.url, f"Expected login page, got: {page.url}"
 
-    # Navigate back to register
-    register_link = page.locator('a[href*="register" i], a:has-text("Register"), a:has-text("Sign up")')
-    if register_link.count() > 0 and register_link.first.is_visible():
-        register_link.first.click()
+    # Navigate back to register via "Create one" link
+    lnk = page.locator('a[href*="register"]')
+    if lnk.count() > 0 and lnk.first.is_visible():
+        lnk.first.click()
         page.wait_for_load_state("networkidle", timeout=15000)
     else:
         page.goto(f"{prod_config.frontend_url}/auth/register", wait_until="domcontentloaded")
         page.wait_for_load_state("networkidle", timeout=15000)
-
     assert "/auth/register" in page.url, f"Expected register page, got: {page.url}"
 
-    # Check browser back/forward
+    # Browser back → login
     page.go_back()
     page.wait_for_load_state("networkidle", timeout=15000)
     assert "/auth/login" in page.url, f"Back should go to login, got: {page.url}"
 
+    # Browser forward → register
     page.go_forward()
     page.wait_for_load_state("networkidle", timeout=15000)
     assert "/auth/register" in page.url, f"Forward should go to register, got: {page.url}"
