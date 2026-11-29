@@ -9,6 +9,8 @@ export interface Booking {
   location_id?: string | null;
   start_time: string;
   end_time: string;
+  actual_start_time?: string | null;
+  actual_end_time?: string | null;
   status: AppointmentStatus;
   notes?: string | null;
   price?: string | number | null;

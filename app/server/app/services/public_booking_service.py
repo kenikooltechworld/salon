@@ -3,8 +3,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import uuid
 from datetime import date, datetime, time, timedelta, timezone
+
+logger = logging.getLogger(__name__)
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
@@ -19,6 +22,7 @@ from app.models.staff import Staff
 from app.models.tenant import Tenant
 from app.models.user import User
 from app.schemas.public_booking import PublicBookingCreate, PublicBookingRead
+from app.services.appointment_notification_service import AppointmentNotificationService
 from app.services.availability_service import AvailabilityService
 
 
@@ -190,6 +194,14 @@ class PublicBookingService:
         self.session.add(appt)
         await self.session.commit()
         await self.session.refresh(appt)
+        # Send appointment created email to customer, staff, and owner
+        tenant = (await self.session.execute(select(Tenant).where(Tenant.id == tenant_id))).scalar_one_or_none()
+        if tenant:
+            try:
+                svc = AppointmentNotificationService(session=self.session)
+                await svc.send_created(tenant_id, appt)
+            except Exception as exc:
+                logger.warning("Failed to send appointment created email for guest booking %s: %s", appt.id, exc)
         return appt
 
     async def get_booking(self, tenant_id: uuid.UUID, booking_id: uuid.UUID) -> Appointment:

@@ -23,6 +23,8 @@ class Appointment(UUIDPrimaryKeyMixin, TenantMixin, TimestampMixin, Base):
 
     start_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
     end_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    actual_start_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    actual_end_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="scheduled", index=True)
     cancellation_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)

@@ -67,6 +67,8 @@ class AppointmentUpdate(BaseModel):
     cancellation_reason: Optional[str] = Field(default=None, max_length=500)
     no_show_reason: Optional[str] = Field(default=None, max_length=500)
     price: Optional[Decimal] = Field(default=None, ge=0)
+    actual_start_time: Optional[datetime] = None
+    actual_end_time: Optional[datetime] = None
 
     @model_validator(mode="after")
     def validate_times(self):
@@ -114,6 +116,8 @@ class AppointmentRead(BaseModel):
     location_id: Optional[str] = None
     start_time: datetime
     end_time: datetime
+    actual_start_time: Optional[datetime] = None
+    actual_end_time: Optional[datetime] = None
     status: str
     notes: Optional[str] = None
     price: Optional[Decimal] = None

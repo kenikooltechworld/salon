@@ -6,6 +6,7 @@ import logging
 import sys
 from contextlib import asynccontextmanager
 
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
 import socketio
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -24,17 +25,37 @@ from app.lib.csrf import enforce_csrf
 from app.lib.socketio import sio
 from app.lib.tenant_context import resolve_tenant_from_request
 from app.routes.root_routes import router as root_router
+from app.services.appointment_reminder_service import run_appointment_reminders
 
 logging.basicConfig(level=getattr(logging, settings.log_level.upper(), logging.INFO))
 logger = logging.getLogger(__name__)
 
 
+scheduler: AsyncIOScheduler | None = None
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan: initialize and dispose database resources."""
+    global scheduler
     init_engine()
-    yield
-    await close_engine()
+    scheduler = AsyncIOScheduler(timezone="UTC")
+    scheduler.add_job(
+        run_appointment_reminders,
+        trigger="interval",
+        minutes=15,
+        id="appointment_reminders",
+        replace_existing=True,
+    )
+    scheduler.start()
+    logger.info("APScheduler started: appointment reminders every 15 minutes")
+    try:
+        yield
+    finally:
+        if scheduler:
+            scheduler.shutdown(wait=False)
+            logger.info("APScheduler shutdown")
+        await close_engine()
 
 
 def create_app() -> FastAPI:

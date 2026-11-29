@@ -1,7 +1,12 @@
 """Appointment controller."""
 from __future__ import annotations
 
+import logging
 import uuid
+
+logger = logging.getLogger(__name__)
+
+from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
@@ -14,6 +19,7 @@ from app.models.user import User
 from app.schemas.appointment import AppointmentAction, AppointmentCreate, AppointmentDetailRead, AppointmentListResponse, AppointmentRead, AppointmentUpdate
 from app.schemas.notification import NotificationCreate
 from app.services.appointment_history_service import AppointmentHistoryService
+from app.services.appointment_notification_service import AppointmentNotificationService
 from app.services.appointment_service import AppointmentService
 from app.services.notification_service import NotificationService
 from app.services.service_commission_service import ServiceCommissionService
@@ -24,6 +30,7 @@ class AppointmentController:
         self.session = session
         self.service = AppointmentService(session)
         self.notifications = NotificationService(session)
+        self.email_notifications = AppointmentNotificationService(session)
         self.commissions = ServiceCommissionService(session)
         self.history = AppointmentHistoryService(session)
 
@@ -37,6 +44,7 @@ class AppointmentController:
         item = await self.service.create(tenant_id, data)
         await self.session.flush()
         await self.history.create_from_appointment(tenant_id, item.id)
+        await self.email_notifications.send_created(tenant_id, item)
         await self.notifications.create(tenant_id, NotificationCreate(recipient_id=actor_id, notification_type="appointment.created", title="Appointment created", content=f"Appointment for {item.start_time.isoformat()} was created.", data={"appointment_id": str(item.id), "status": item.status}))
         return AppointmentRead.model_validate(item)
 
@@ -99,6 +107,8 @@ class AppointmentController:
         if before is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Appointment not found")
         prev_status = before.status
+        prev_start = before.start_time
+        prev_end = before.end_time
         item = await self.service.update(tenant_id, appointment_id, data)
         if item is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Appointment not found")
@@ -110,6 +120,22 @@ class AppointmentController:
         if item.status in {"confirmed", "completed", "cancelled", "no_show"}:
             await self.history.create_from_appointment(tenant_id, item.id)
         await self.session.flush()
+
+        # Dispatch appointment emails based on the transition
+        try:
+            if item.status == "cancelled" and prev_status != "cancelled":
+                await self.email_notifications.send_cancelled(tenant_id, item, item.cancellation_reason or "Cancelled")
+            elif item.status == "no_show" and prev_status != "no_show":
+                await self.email_notifications.send_no_show(tenant_id, item, item.no_show_reason or "Marked as no-show")
+            elif item.status == "confirmed" and prev_status != "confirmed":
+                await self.email_notifications.send_confirmed(tenant_id, item)
+            elif item.status == "completed" and prev_status != "completed":
+                await self.email_notifications.send_completed(tenant_id, item)
+            elif (item.start_time != prev_start or item.end_time != prev_end) and item.status in {"scheduled", "confirmed"}:
+                await self.email_notifications.send_rescheduled(tenant_id, item, prev_start, prev_end)
+        except Exception as exc:
+            logger.warning("Appointment email dispatch failed for %s: %s", item.id, exc)
+
         await self.notifications.create(tenant_id, NotificationCreate(recipient_id=actor_id, notification_type="appointment.updated", title="Appointment updated", content=f"Appointment status is {item.status}.", data={"appointment_id": str(item.id), "status": item.status, "previous_status": prev_status}))
         return AppointmentRead.model_validate(item)
 
@@ -124,7 +150,13 @@ class AppointmentController:
         }
         if action not in mapping:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid appointment action")
-        return await self.update(tenant_id, actor_id, appointment_id, mapping[action])
+        update_data = mapping[action]
+        now = datetime.now(timezone.utc)
+        if action == "start":
+            update_data.actual_start_time = now
+        if action == "complete":
+            update_data.actual_end_time = now
+        return await self.update(tenant_id, actor_id, appointment_id, update_data)
 
     async def collect_payment(self, tenant_id: uuid.UUID, actor_id: uuid.UUID, appointment_id: uuid.UUID, payment_method: str, amount, notes: str | None = None) -> AppointmentRead:
         item = await self.service.collect_payment(tenant_id, appointment_id, payment_method, amount, notes)

@@ -46,7 +46,7 @@ def wrap_email_html(title: str, body_html: str, *, logo_url: str | None = None, 
         <p style="margin:0;color:#6b7280;font-size:12px;line-height:1.5;text-align:center">Kenikool Salon</p>
       </div>
     </div>
-    """
+    """  # noqa: E501
 
 
 class EmailDeliveryError(RuntimeError):
@@ -137,4 +137,145 @@ def account_recovery_email_html(link: str, ttl_hours: int) -> str:
       <p style="color:#555;font-size:14px">Or copy this link:<br><span style="word-break:break-all">{link}</span></p>
       <p style="color:#555;font-size:14px">This link expires in {ttl_hours} hours. If you did not request this, ignore this email.</p>
     """,
+    )
+
+# Appointment email templates
+
+
+def appointment_confirmation_email_html(*, customer_name: str, guest_name: str | None, salon_name: str, service_name: str, staff_name: str, start_time_local: str, end_time_local: str, subdomain_url: str) -> str:
+    safe_customer = customer_name or ""
+    safe_guest = guest_name or ""
+    safe_staff = staff_name or "your staff"
+    return wrap_email_html(
+        "Appointment Confirmation",
+        f"""
+      <p>Hi {safe_customer},</p>
+      <p>Your appointment has been confirmed.</p>
+      <div style="background:#f9fafb;border-left:4px solid #0b6cfb;padding:20px;margin:25px 0">
+        <p><strong>Salon:</strong> {salon_name}</p>
+        <p><strong>Service:</strong> {service_name}</p>
+        <p><strong>Staff:</strong> {safe_staff}</p>
+        <p><strong>Date & Time:</strong> {start_time_local} - {end_time_local}</p>
+      </div>
+      <p>Please arrive 10 minutes before your appointment time.</p>
+      <p><a href="{subdomain_url}/booking/confirm" style="display:inline-block;padding:12px 18px;background:#0b6cfb;color:#fff;text-decoration:none;border-radius:8px">View Details</a></p>
+      """,
+        preheader="Your appointment is confirmed",
+    )
+
+
+def appointment_cancellation_email_html(*, customer_name: str, guest_name: str | None, salon_name: str, service_name: str | None, staff_name: str | None, start_time_local: str | None, cancellation_reason: str, subdomain_url: str) -> str:
+    safe_customer = customer_name or ""
+    safe_guest = guest_name or ""
+    safe_staff = staff_name or "your staff"
+    safe_service = service_name or ""
+    return wrap_email_html(
+        "Appointment Cancelled",
+        f"""
+      <p>Hi {safe_customer},</p>
+      <p>Your appointment has been cancelled.</p>
+      <div style="background:#f9fafb;border-left:4px solid #ef4444;padding:20px;margin:25px 0">
+        <p><strong>Salon:</strong> {salon_name}</p>
+        <p><strong>Service:</strong> {safe_service}</p>
+        <p><strong>Staff:</strong> {safe_staff}</p>
+        <p><strong>Original Time:</strong> {start_time_local or "N/A"}</p>
+        <p><strong>Reason:</strong> {cancellation_reason}</p>
+      </div>
+      <p>Would you like to rebook? <a href="{subdomain_url}/booking" style="display:inline-block;padding:12px 18px;background:#10b981;color:#fff;text-decoration:none;border-radius:8px">Book Appointment</a></p>
+      """,
+        preheader="Your appointment was cancelled",
+    )
+
+
+def appointment_no_show_email_html(*, customer_name: str, guest_name: str | None, salon_name: str, service_name: str | None, staff_name: str | None, no_show_reason: str, subdomain_url: str) -> str:
+    safe_customer = customer_name or ""
+    safe_guest = guest_name or ""
+    safe_staff = staff_name or "your staff"
+    safe_service = service_name or ""
+    return wrap_email_html(
+        "Appointment Marked as No-Show",
+        f"""
+      <p>Hi {safe_customer},</p>
+      <p>Your appointment has been marked as a no-show.</p>
+      <div style="background:#f9fafb;border-left:4px solid #f59e0b;padding:20px;margin:25px 0">
+        <p><strong>Salon:</strong> {salon_name}</p>
+        <p><strong>Service:</strong> {safe_service}</p>
+        <p><strong>Staff:</strong> {safe_staff}</p>
+        <p><strong>Reason:</strong> {no_show_reason}</p>
+      </div>
+      <p>Would you like to reschedule? <a href="{subdomain_url}/booking" style="display:inline-block;padding:12px 18px;background:#10b981;color:#fff;text-decoration:none;border-radius:8px">Book Appointment</a></p>
+      """,
+        preheader="Your appointment was marked as no-show",
+    )
+
+
+def appointment_completion_email_html(*, customer_name: str, guest_name: str | None, salon_name: str, service_name: str | None, staff_name: str | None, start_time_local: str | None, end_time_local: str | None, subdomain_url: str) -> str:
+    safe_customer = customer_name or ""
+    safe_guest = guest_name or ""
+    safe_staff = staff_name or "your staff"
+    safe_service = service_name or ""
+    safe_start = start_time_local or ""
+    safe_end = end_time_local or ""
+    return wrap_email_html(
+        "Appointment Completed",
+        f"""
+      <p>Hi {safe_customer},</p>
+      <p>Your appointment has been marked as completed.</p>
+      <div style="background:#f9fafb;border-left:4px solid #10b981;padding:20px;margin:25px 0">
+        <p><strong>Salon:</strong> {salon_name}</p>
+        <p><strong>Service:</strong> {safe_service}</p>
+        <p><strong>Staff:</strong> {safe_staff}</p>
+        <p><strong>Date & Time:</strong> {safe_start} - {safe_end}</p>
+      </div>
+      <p>Thank you for visiting us!</p>
+      <p>Would you like to leave a review? <a href="{subdomain_url}/review" style="display:inline-block;padding:12px 18px;background:#10b981;color:#fff;text-decoration:none;border-radius:8px">Leave a Review</a></p>
+      """,
+        preheader="Your appointment was completed",
+    )
+
+
+def appointment_reminder_email_html(*, customer_name: str, guest_name: str | None, salon_name: str, service_name: str | None, staff_name: str | None, start_time_local: str, hours_before: int, subdomain_url: str) -> str:
+    safe_customer = customer_name or ""
+    safe_guest = guest_name or ""
+    safe_staff = staff_name or "your staff"
+    safe_service = service_name or ""
+    return wrap_email_html(
+        f"{hours_before}-Hour Appointment Reminder",
+        f"""
+      <p>Hi {safe_customer},</p>
+      <p>This is a reminder about your upcoming appointment.</p>
+      <div style="background:#f9fafb;border-left:4px solid #3b82f6;padding:20px;margin:25px 0">
+        <p><strong>Salon:</strong> {salon_name}</p>
+        <p><strong>Service:</strong> {safe_service}</p>
+        <p><strong>Staff:</strong> {safe_staff}</p>
+        <p><strong>Date & Time:</strong> {start_time_local}</p>
+      </div>
+      <p>Please arrive 10 minutes before your appointment time.</p>
+      <p>We look forward to seeing you!</p>
+      """,
+        preheader=f"Reminder: Your appointment in {hours_before}h",
+    )
+
+
+def appointment_rescheduled_email_html(*, customer_name: str, guest_name: str | None, salon_name: str, service_name: str | None, staff_name: str | None, old_start_local: str, old_end_local: str, new_start_local: str, new_end_local: str, subdomain_url: str) -> str:
+    safe_customer = customer_name or ""
+    safe_guest = guest_name or ""
+    safe_staff = staff_name or "your staff"
+    safe_service = service_name or ""
+    return wrap_email_html(
+        "Appointment Rescheduled",
+        f"""
+      <p>Hi {safe_customer},</p>
+      <p>Your appointment has been rescheduled.</p>
+      <div style="background:#f9fafb;border-left:4px solid #8b5cf6;padding:20px;margin:25px 0">
+        <p><strong>Salon:</strong> {salon_name}</p>
+        <p><strong>Service:</strong> {safe_service}</p>
+        <p><strong>Staff:</strong> {safe_staff}</p>
+        <p><strong>Previous Time:</strong> {old_start_local} - {old_end_local}</p>
+        <p><strong>New Time:</strong> {new_start_local} - {new_end_local}</p>
+      </div>
+      <p>Please confirm your availability for the new time.</p>
+      <a href="{subdomain_url}/booking/confirm" style="display:inline-block;padding:12px 18px;background:#8b5cf6;color:#fff;text-decoration:none;border-radius:8px">View Appointment</a>
+      """,
+        preheader="Your appointment was rescheduled",
     )

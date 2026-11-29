@@ -14,6 +14,7 @@ import { BookingStatusBadge } from "./BookingStatusBadge";
 import { getStaffDisplayName, getStaffImageUrl } from "@/features/staff";
 import { BookingFormDialog } from "./BookingFormDialog";
 import PaymentMethodsModal from "@/components/bookings/PaymentMethodsModal";
+import { ServiceTimer } from "@/components/bookings/ServiceTimer";
 import { useAuthStore } from "@/features/auth";
 import { apiClient } from "@/lib/api";
 
@@ -109,6 +110,18 @@ export default function BookingDetailPage() {
             {b.no_show_reason && <Box mt="4" pt="4" borderTopWidth="1px"><Text fontSize="xs" color="fg.muted" mb="1">No-show reason</Text><Text fontSize="sm">{b.no_show_reason}</Text></Box>}
           </Card.Body>
         </Card.Root>
+
+        {b.status === "in_progress" && (
+          <Card.Root>
+            <Card.Header><Card.Title fontSize="md">Service Timer</Card.Title></Card.Header>
+            <Card.Body>
+              <ServiceTimer
+                actual_start_time={b.actual_start_time}
+                is_running={b.status === "in_progress"}
+              />
+            </Card.Body>
+          </Card.Root>
+        )}
 
         <Card.Root>
           <Card.Header><Card.Title fontSize="md">Timeline</Card.Title></Card.Header>
