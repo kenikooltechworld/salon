@@ -5,7 +5,7 @@ import logging
 import uuid
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-from typing import Sequence
+from typing import Any, Sequence
 
 from fastapi import HTTPException, status
 from sqlalchemy import String, cast, func, or_, select
@@ -219,36 +219,66 @@ class AppointmentService:
 
         return appt
 
-    async def _process_refund_for_appointment(self, tenant_id: uuid.UUID, appt: Appointment) -> None:
-        """Process a refund for a cancelled / no-show appointment when a successful payment exists."""
+    async def _process_refund_for_appointment(self, tenant_id: uuid.UUID, appt: Appointment) -> dict[str, Any] | None:
+        """Process a refund for a cancelled / no-show appointment when a successful payment exists.
+
+        - Paystack payments are refunded through Paystack.
+        - Manual / cash payments have no external transaction; a local refund record is created.
+
+        Returns the refund result dict, or None if no refund applies.
+        Raises HTTPException if a Paystack refund fails so the caller can surface the error.
+        """
+        from app.models.refund import Refund
+
+        if not appt.payment_id:
+            return None
         try:
-            if not appt.payment_id:
-                return
-            try:
-                payment_uuid = uuid.UUID(str(appt.payment_id))
-            except (ValueError, TypeError):
-                logger.warning(f"Appointment {appt.id} has invalid payment_id: {appt.payment_id}")
-                return
+            payment_uuid = uuid.UUID(str(appt.payment_id))
+        except (ValueError, TypeError):
+            logger.warning(f"Appointment {appt.id} has invalid payment_id: {appt.payment_id}")
+            return None
 
-            payment = await PaymentService(self.session).get(tenant_id, payment_uuid)
-            if payment is None or payment.status != "success":
-                return
+        payment = await PaymentService(self.session).get(tenant_id, payment_uuid)
+        if payment is None or payment.status != "success":
+            return None
 
-            amount = appt.price if appt.price is not None else payment.amount
-            reason = (
-                f"Appointment cancelled: {appt.cancellation_reason or 'No reason provided'}"
-                if appt.status == "cancelled"
-                else f"Appointment marked as no-show: {appt.no_show_reason or 'No reason provided'}"
+        amount = appt.price if appt.price is not None else payment.amount
+        reason = (
+            f"Appointment cancelled: {appt.cancellation_reason or 'No reason provided'}"
+            if appt.status == "cancelled"
+            else f"Appointment marked as no-show: {appt.no_show_reason or 'No reason provided'}"
+        )
+
+        # Non-Paystack (manual/cash) payments have no external transaction to refund.
+        if payment.gateway != "paystack":
+            refund = Refund(
+                tenant_id=payment.tenant_id,
+                payment_id=payment.id,
+                amount=amount,
+                reason=reason,
+                status="success",
+                paystack_reference="",
+                metadata_={"source": "manual-refund", "gateway": payment.gateway},
             )
-            await RefundService(self.session).create_refund(
+            self.session.add(refund)
+            await self.session.flush()
+            logger.info(f"Local refund {refund.id} recorded for manual payment {payment.id}")
+            return {"refund_id": str(refund.id), "status": refund.status}
+
+        try:
+            result = await RefundService(self.session).create_refund(
                 payment_id=payment_uuid,
                 amount=amount,
                 reason=reason,
             )
             logger.info(f"Refund created for appointment {appt.id} (status={appt.status})")
+            return result
         except Exception as e:
-            # Don't fail the status update / cancel / no-show action because of refund failure
-            logger.error(f"Error processing refund for appointment {appt.id}: {e}")
+            logger.error(f"Paystack refund failed for appointment {appt.id}: {e}")
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"Appointment updated but refund failed: {e}",
+            ) from e
 
     async def delete(self, tenant_id: uuid.UUID, appointment_id: uuid.UUID) -> bool:
         appt = await self.get(tenant_id, appointment_id)

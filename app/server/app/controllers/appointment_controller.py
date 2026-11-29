@@ -137,6 +137,7 @@ class AppointmentController:
             logger.warning("Appointment email dispatch failed for %s: %s", item.id, exc)
 
         await self.notifications.create(tenant_id, NotificationCreate(recipient_id=actor_id, notification_type="appointment.updated", title="Appointment updated", content=f"Appointment status is {item.status}.", data={"appointment_id": str(item.id), "status": item.status, "previous_status": prev_status}))
+        await self.session.commit()
         return AppointmentRead.model_validate(item)
 
     async def action(self, tenant_id: uuid.UUID, actor_id: uuid.UUID, appointment_id: uuid.UUID, action: str, body: AppointmentAction | None = None) -> AppointmentRead:
@@ -162,6 +163,7 @@ class AppointmentController:
         item = await self.service.collect_payment(tenant_id, appointment_id, payment_method, amount, notes)
         await self.session.flush()
         await self.notifications.create(tenant_id, NotificationCreate(recipient_id=actor_id, notification_type="appointment.payment_collected", title="Payment collected", content=f"Payment collected for appointment {str(item.id)[:8]}.", data={"appointment_id": str(item.id), "payment_status": item.payment_status, "amount": str(amount)}))
+        await self.session.commit()
         return AppointmentRead.model_validate(item)
 
     async def delete(self, tenant_id: uuid.UUID, actor_id: uuid.UUID, appointment_id: uuid.UUID) -> None:
