@@ -46,3 +46,4 @@
 - Verify commands against the nearest `package.json`, `requirements.txt`, `pytest.ini`, Dockerfile, or entrypoint before running; docs may be stale.
 - Do not assume root npm/python tooling; install/run in the specific subproject directory.
 - Keep secrets out of commits; env files/templates exist in subprojects and root `.env.test` is present.
+- After making changes: run build (`npm run build` or `python -m alembic upgrade heads` as applicable), `git add`, `git commit`, and `git push`.

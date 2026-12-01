@@ -11,13 +11,15 @@ from app.api.v1.routes import customer_preferences as customer_preference_routes
 from app.api.v1.routes import goals as goals_routes
 from app.api.v1.routes import health as health_routes
 from app.api.v1.routes import media as media_routes
-from app.api.v1.routes import invoices as invoice_routes
 from app.api.v1.routes import notifications as notification_routes
+from app.api.v1.routes import notification_preference as notification_preference_routes
+from app.api.v1.routes import invoices as invoice_routes
 from app.api.v1.routes import payments as payment_routes
 from app.api.v1.routes import public_booking as public_booking_routes
 from app.api.v1.routes import public_services as public_service_routes
 from app.api.v1.routes import public_tenant as public_tenant_routes
 from app.api.v1.routes import registration as registration_routes
+from app.api.v1.routes import revenue as revenue_routes
 from app.api.v1.routes import roles as roles_routes
 from app.api.v1.routes import service_addons as service_addon_routes
 from app.api.v1.routes import service_categories as service_category_routes
@@ -41,6 +43,7 @@ api_router.include_router(tenant_routes.router)
 api_router.include_router(settings_routes.router)
 api_router.include_router(media_routes.router)
 api_router.include_router(notification_routes.router)
+api_router.include_router(notification_preference_routes.router)
 api_router.include_router(public_tenant_routes.router)
 api_router.include_router(public_booking_routes.router)
 api_router.include_router(public_service_routes.router)
@@ -64,3 +67,4 @@ api_router.include_router(attendance_routes.router)
 api_router.include_router(goals_routes.router)
 api_router.include_router(webhook_routes.router)
 api_router.include_router(paystack_routes.router)
+api_router.include_router(revenue_routes.router)
