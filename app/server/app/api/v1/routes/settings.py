@@ -5,7 +5,8 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, literal, cast
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.lib.deps import db_session, get_current_user
@@ -562,13 +563,13 @@ async def owner_dashboard_revenue(current_user: User = Depends(get_current_user)
     # Weekly revenue
     weekly_result = await session.execute(
         select(
-            func.date_trunc("week", Appointment.start_time).label("week_start"),
+            literal("week").label("week_start"),  # use literal to avoid GROUP BY param mismatch
             func.coalesce(func.sum(Appointment.price), 0).label("revenue"),
         ).where(
             Appointment.tenant_id == current_user.tenant_id,
             Appointment.start_time >= month_start,
             Appointment.status.in_(["completed", "confirmed", "scheduled"]),
-        ).group_by(func.date_trunc("week", Appointment.start_time)).order_by(func.date_trunc("week", Appointment.start_time))
+        ).group_by(literal("week"), Appointment.start_time).order_by(literal("week"), Appointment.start_time)
     )
     weekly_revenue = [{"date": str(row.week_start), "revenue": float(row.revenue) if isinstance(row.revenue, Decimal) else float(row.revenue or 0)} for row in weekly_result.all()]
 
@@ -576,13 +577,13 @@ async def owner_dashboard_revenue(current_user: User = Depends(get_current_user)
     six_months_ago = month_start - timedelta(days=180)
     monthly_result = await session.execute(
         select(
-            func.date_trunc("month", Appointment.start_time).label("month_start"),
+            literal("month").label("month_start"),
             func.coalesce(func.sum(Appointment.price), 0).label("revenue"),
         ).where(
             Appointment.tenant_id == current_user.tenant_id,
             Appointment.start_time >= six_months_ago,
             Appointment.status.in_(["completed", "confirmed", "scheduled"]),
-        ).group_by(func.date_trunc("month", Appointment.start_time)).order_by(func.date_trunc("month", Appointment.start_time))
+        ).group_by(literal("month"), Appointment.start_time).order_by(literal("month"), Appointment.start_time)
     )
     monthly_revenue = [{"date": str(row.month_start), "revenue": float(row.revenue) if isinstance(row.revenue, Decimal) else float(row.revenue or 0)} for row in monthly_result.all()]
 
@@ -679,7 +680,7 @@ async def owner_dashboard_staff(current_user: User = Depends(get_current_user), 
 
     # Get all staff for this tenant (join User for names)
     staff_result = await session.execute(
-        select(Staff, User).outerjoin(User, User.id == Staff.user_id).where(Staff.tenant_id == current_user.tenant_id, Staff.status == "active")
+        select(Staff, User).outerjoin(User, User.id == cast(Staff.user_id, PG_UUID)).where(Staff.tenant_id == current_user.tenant_id, Staff.status == "active")
     )
     staff_rows = staff_result.all()
 
