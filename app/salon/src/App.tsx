@@ -32,6 +32,7 @@ import ProfilePage from "@/pages/ProfilePage";
 import RegisterPage from "@/pages/RegisterPage";
 import RegisterSuccessPage from "@/pages/RegisterSuccessPage";
 import ResetPasswordPage from "@/pages/ResetPasswordPage";
+import RevenueDashboardPage from "@/features/revenue/RevenueDashboardPage";
 import ServicesPage from "@/pages/services/ServicesPage";
 import ServiceDetailPage from "@/pages/services/ServiceDetailPage";
 import ServiceAddonsPage from "@/pages/services/ServiceAddonsPage";
@@ -131,6 +132,7 @@ export default function App() {
 
           <Route element={<Protected><DashboardLayout /></Protected>}>
             <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/revenue" element={<RoleRoute roles={["owner","admin"]}><RevenueDashboardPage /></RoleRoute>} />
             <Route path="/services" element={<RoleRoute roles={["owner","admin","manager","staff"]}><ServicesPage /></RoleRoute>} />
             <Route path="/services/addons" element={<RoleRoute roles={["owner","admin","manager","staff"]}><ServiceAddonsPage /></RoleRoute>} />
             <Route path="/services/packages" element={<RoleRoute roles={["owner","admin","manager","staff"]}><ServicePackagesPage /></RoleRoute>} />
