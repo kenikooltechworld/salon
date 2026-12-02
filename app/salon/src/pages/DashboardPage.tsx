@@ -33,11 +33,11 @@ export default function DashboardPage() {
 
   const handleMetricClick = (type: string) => {
     switch (type) {
-      case "revenue": navigate("/payments"); break
+      case "revenue": navigate("/revenue"); break
       case "appointments": navigate("/bookings"); break
       case "satisfaction": navigate("/customers"); break
       case "utilization": navigate("/staff"); break
-      case "payments": navigate("/payments"); break
+      case "payments": navigate("/revenue"); break
       case "inventory": navigate("/inventory"); break
       default: break
     }

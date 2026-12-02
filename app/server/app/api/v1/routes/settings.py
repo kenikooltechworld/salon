@@ -563,13 +563,13 @@ async def owner_dashboard_revenue(current_user: User = Depends(get_current_user)
     # Weekly revenue
     weekly_result = await session.execute(
         select(
-            literal("week").label("week_start"),  # use literal to avoid GROUP BY param mismatch
+            func.date_trunc("week", Appointment.start_time).label("week_start"),
             func.coalesce(func.sum(Appointment.price), 0).label("revenue"),
         ).where(
             Appointment.tenant_id == current_user.tenant_id,
             Appointment.start_time >= month_start,
             Appointment.status.in_(["completed", "confirmed", "scheduled"]),
-        ).group_by(literal("week"), Appointment.start_time).order_by(literal("week"), Appointment.start_time)
+        ).group_by(func.date_trunc("week", Appointment.start_time)).order_by(func.date_trunc("week", Appointment.start_time))
     )
     weekly_revenue = [{"date": str(row.week_start), "revenue": float(row.revenue) if isinstance(row.revenue, Decimal) else float(row.revenue or 0)} for row in weekly_result.all()]
 
@@ -577,13 +577,13 @@ async def owner_dashboard_revenue(current_user: User = Depends(get_current_user)
     six_months_ago = month_start - timedelta(days=180)
     monthly_result = await session.execute(
         select(
-            literal("month").label("month_start"),
+            func.date_trunc("month", Appointment.start_time).label("month_start"),
             func.coalesce(func.sum(Appointment.price), 0).label("revenue"),
         ).where(
             Appointment.tenant_id == current_user.tenant_id,
             Appointment.start_time >= six_months_ago,
             Appointment.status.in_(["completed", "confirmed", "scheduled"]),
-        ).group_by(literal("month"), Appointment.start_time).order_by(literal("month"), Appointment.start_time)
+        ).group_by(func.date_trunc("month", Appointment.start_time)).order_by(func.date_trunc("month", Appointment.start_time))
     )
     monthly_revenue = [{"date": str(row.month_start), "revenue": float(row.revenue) if isinstance(row.revenue, Decimal) else float(row.revenue or 0)} for row in monthly_result.all()]
 
