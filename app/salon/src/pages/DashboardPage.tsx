@@ -24,7 +24,7 @@ export default function DashboardPage() {
   const navigate = useNavigate()
 
   const { data: metrics, isLoading: metricsLoading, error: metricsError, refetch: refetchMetrics } = useOwnerMetrics()
-  const { data: appointments, isLoading: appointmentsLoading, error: appointmentsError, refetch: refetchAppointments } = useUpcomingAppointments()
+  const { data: appointments, isLoading: appointmentsLoading, error: appointmentsError } = useUpcomingAppointments()
   const { data: pendingActions, isLoading: pendingActionsLoading, error: pendingActionsError, refetch: refetchPendingActions } = usePendingActions()
   const { data: revenue, isLoading: revenueLoading, error: revenueError, refetch: refetchRevenue } = useRevenueAnalytics()
   const { data: staff, isLoading: staffLoading, error: staffError, refetch: refetchStaff } = useStaffPerformance()
@@ -143,7 +143,6 @@ export default function DashboardPage() {
         appointments={appointments ?? []}
         isLoading={appointmentsLoading}
         error={appointmentsError?.message}
-        onRetry={refetchAppointments}
         onAppointmentClick={handleAppointmentClick}
       />
 
@@ -152,24 +151,27 @@ export default function DashboardPage() {
         isLoading={pendingActionsLoading}
         error={pendingActionsError?.message}
         onRetry={refetchPendingActions}
+        onMarkComplete={() => {}}
+        onDismiss={() => {}}
+        isMarkingComplete={false}
+        isDismissing={false}
       />
 
-      <Grid columns={{ base: 1, lg: 2 }} gap={6}>
-        <RevenueChart
-          data={revenue}
-          isLoading={revenueLoading}
-          error={revenueError?.message}
-          onRetry={refetchRevenue}
-          currency={currency}
-        />
-        <StaffPerformance
-          data={staff}
-          currency={currency}
-          isLoading={staffLoading}
-          error={staffError?.message}
-          onRetry={refetchStaff}
-        />
-      </Grid>
+      <RevenueChart
+        data={revenue}
+        isLoading={revenueLoading}
+        error={revenueError?.message}
+        onRetry={refetchRevenue}
+        currency={currency}
+      />
+      <StaffPerformance
+        data={staff}
+        currency={currency}
+        isLoading={staffLoading}
+        error={staffError?.message}
+        onRetry={refetchStaff}
+        onStaffClick={() => navigate("/staff")}
+      />
     </Stack>
   )
 }

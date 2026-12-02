@@ -9,6 +9,7 @@ interface StaffPerformanceProps {
   error?: string
   onRetry?: () => void
   onViewAllStaff?: () => void
+  onStaffClick?: (staffId: string) => void
   currency?: string
 }
 
@@ -18,6 +19,7 @@ export function StaffPerformance({
   error,
   onRetry,
   onViewAllStaff,
+  onStaffClick,
   currency = "NGN",
 }: StaffPerformanceProps) {
   if (isLoading) {
@@ -116,6 +118,7 @@ export function StaffPerformance({
                 _hover={{ bg: "muted.50" }}
                 transition="colors 0.2s"
                 cursor="pointer"
+                onClick={() => onStaffClick?.(staff.staffId)}
               >
                 <Box flex="items-start justify-between" mb="2">
                   <Box>
