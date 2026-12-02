@@ -51,7 +51,7 @@
 ## Production-only configuration
 
 - This repository targets **production only** — there is no local dev configuration.
-- Frontend: `app/salon` uses `baseURL: "https://kenikoolsalon.com"` in `playwright.config.ts`; Vite proxies `/api` and `/socket.io` to the production API.
+- Frontend: `app/salon` uses `baseURL: "https://kenikoolsalon.com"` in `playwright.config.ts`; Vite proxies `/api` and `/socket.io` to the production API. No localhost URLs anywhere.
 - Backend: `app/server` uses `DATABASE_URL` with `sslmode=require` when missing (Neon/PostgreSQL production).
-- E2E/Playwright: Tests in `app/salon/tests/` target `https://kenikoolsalon.com`. They gracefully skip (via `test.skip`) when the production site is unreachable from the execution environment (e.g., no network access, corporate proxy, or DNS resolution). Set `E2E_OWNER_EMAIL` and `E2E_OWNER_PASSWORD` env vars for credentials, or the tests use hardcoded fallback defaults.
+- E2E/Playwright: Tests in `app/salon/tests/` target `https://kenikoolsalon.com`. Rate-limited (HTTP 429) requests are handled via retry/backoff on the Python side (`e2e_prod/tenant_auth/conftest.py`, `_safe_post`). No skip logic for unreachable production — tests run against production only.
 - The `KenikoolSalon/` legacy platform is a separate repo (`kenikooltechworld/Kenikool-Salon.git`) and is not the active development target.

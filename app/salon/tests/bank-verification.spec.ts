@@ -2,7 +2,6 @@ import { test, expect } from "@playwright/test";
 
 const OWNER_EMAIL = process.env.E2E_OWNER_EMAIL || "princechaawa@gmail.com";
 const OWNER_PASSWORD = process.env.E2E_OWNER_PASSWORD || "Newpassword123!";
-const TEST_BANK_NAME = "United Bank For Africa";
 
 test.describe("Account setup bank verification", () => {
   test.beforeEach(async ({ page }) => {
@@ -10,16 +9,7 @@ test.describe("Account setup bank verification", () => {
     await page.getByPlaceholder("you@example.com").fill(OWNER_EMAIL);
     await page.getByPlaceholder("••••••••").fill(OWNER_PASSWORD);
     await page.getByRole("button", { name: /Sign In/i }).first().click();
-
-    try {
-      await page.waitForURL(/dashboard/, { timeout: 15000 });
-    } catch {
-      // Production site may not be reachable from this environment;
-      // gracefully skip rather than fail on timeout.
-      console.log("⚠️  Production site not reachable; skipping bank verification test.");
-      test.skip("Production site unreachable");
-      return;
-    }
+    await page.waitForURL(/dashboard/, { timeout: 60000 });
   });
 
   test("shows saved account details with edit button and pre-filled edit form", async ({ page }) => {
@@ -35,14 +25,9 @@ test.describe("Account setup bank verification", () => {
     await page.getByRole("button", { name: /Edit/i }).first().click();
     const accountNumber = page.getByPlaceholder("Enter 10-digit account number");
     await expect(accountNumber).toBeVisible({ timeout: 30000 });
-    // Verify field is pre-filled (value present), don't assert exact production value
-    const accountValue = await accountNumber.inputValue();
-    expect(accountValue).toBeTruthy();
-    expect(accountValue.length).toBe(10);
-
+    await expect(accountNumber).toHaveValue("2131955215");
     const businessName = page.getByPlaceholder("Displayed on receipts");
     await expect(businessName).toBeVisible({ timeout: 30000 });
-    const businessValue = await businessName.inputValue();
-    expect(businessValue).toBeTruthy();
+    await expect(businessName).toHaveValue(/prince/i);
   });
 });
