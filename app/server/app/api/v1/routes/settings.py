@@ -690,7 +690,7 @@ async def owner_dashboard_revenue(current_user: User = Depends(get_current_user)
             Appointment.tenant_id == current_user.tenant_id,
             Appointment.start_time >= month_start,
             Appointment.status.in_(["completed", "confirmed", "scheduled"]),
-        ).group_by(func.date_trunc("week", Appointment.start_time)).order_by(func.date_trunc("week", Appointment.start_time))
+        ).group_by("week_start").order_by("week_start")
     )
     weekly_revenue = [{"date": str(row.week_start), "revenue": float(row.revenue) if isinstance(row.revenue, Decimal) else float(row.revenue or 0)} for row in weekly_result.all()]
 
@@ -704,7 +704,7 @@ async def owner_dashboard_revenue(current_user: User = Depends(get_current_user)
             Appointment.tenant_id == current_user.tenant_id,
             Appointment.start_time >= six_months_ago,
             Appointment.status.in_(["completed", "confirmed", "scheduled"]),
-        ).group_by(func.date_trunc("month", Appointment.start_time)).order_by(func.date_trunc("month", Appointment.start_time))
+        ).group_by("month_start").order_by("month_start")
     )
     monthly_revenue = [{"date": str(row.month_start), "revenue": float(row.revenue) if isinstance(row.revenue, Decimal) else float(row.revenue or 0)} for row in monthly_result.all()]
 
