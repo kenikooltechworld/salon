@@ -6,6 +6,7 @@ import uuid
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.deps import require_plan_access
 from app.controllers.payment_controller import PaymentController
 from app.lib.deps import db_session, get_current_user, require_roles
 from app.models.user import User
@@ -30,7 +31,7 @@ async def list_payments(
 @router.post("", response_model=PaymentRead, status_code=status.HTTP_201_CREATED)
 async def create_payment(
     data: PaymentCreate,
-    current_user: User = Depends(require_roles("owner", "admin", "manager", "staff")),
+    current_user: User = Depends(require_plan_access("payments")),
     session: AsyncSession = Depends(db_session),
 ):
     return await PaymentController(session).create(current_user.tenant_id, data)

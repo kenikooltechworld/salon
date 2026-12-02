@@ -1,4 +1,4 @@
-﻿"""FastAPI application entrypoint."""
+"""FastAPI application entrypoint."""
 from __future__ import annotations
 
 import asyncio
@@ -26,12 +26,28 @@ from app.lib.socketio import sio
 from app.lib.tenant_context import resolve_tenant_from_request
 from app.routes.root_routes import router as root_router
 from app.services.appointment_reminder_service import run_appointment_reminders
+from app.services.subscription_service import SubscriptionService
 
 logging.basicConfig(level=getattr(logging, settings.log_level.upper(), logging.INFO))
 logger = logging.getLogger(__name__)
 
 
 scheduler: AsyncIOScheduler | None = None
+
+
+async def run_trial_expiry_check() -> None:
+    """Background job: auto-downgrade expired trials to Free plan."""
+    factory = get_session_factory() or init_engine()
+    if factory is None:
+        return
+    try:
+        async with factory() as session:
+            downgraded = await SubscriptionService.process_expired_trials(session)
+            await session.commit()
+            if downgraded:
+                logger.info("Trial expiry job downgraded %d subscription(s)", downgraded)
+    except Exception:
+        logger.exception("Trial expiry job failed")
 
 
 @asynccontextmanager
@@ -47,8 +63,16 @@ async def lifespan(app: FastAPI):
         id="appointment_reminders",
         replace_existing=True,
     )
+    scheduler.add_job(
+        run_trial_expiry_check,
+        trigger="cron",
+        hour=0,
+        minute=5,
+        id="trial_expiry_check",
+        replace_existing=True,
+    )
     scheduler.start()
-    logger.info("APScheduler started: appointment reminders every 15 minutes")
+    logger.info("APScheduler started: appointment reminders every 15 minutes, trial expiry check daily at 00:05 UTC")
     try:
         yield
     finally:

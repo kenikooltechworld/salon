@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timezone
-from typing import Callable
 
 from fastapi import Depends, HTTPException, status
 from sqlalchemy import func, select
@@ -16,9 +15,10 @@ from app.models.staff import Staff
 from app.models.subscription import Subscription
 from app.models.tenant import Tenant
 from app.models.user import User
-from app.services.subscription_service import SubscriptionService
 
 FREE_TIER = 0
+
+DEAD_SUBSCRIPTION_STATUSES = {"cancelled", "expired", "completed"}
 
 TIER_NAMES = {
     0: "Free",
@@ -64,13 +64,13 @@ SOFT_LIMIT_KEYS: dict[str, str] = {
     "locations": "max_locations",
 }
 
-TIER_DEFAULT_LIMITS: dict[int, dict[str, int]] = {
+TIER_DEFAULT_LIMITS: dict[int, dict[str, int | None]] = {
     0: {"max_staff_count": 1, "sms_monthly_limit": 0, "max_clients": 100, "max_locations": 1},
     1: {"max_staff_count": 3, "sms_monthly_limit": 100, "max_clients": 500, "max_locations": 1},
     2: {"max_staff_count": 5, "sms_monthly_limit": 300, "max_clients": 1000, "max_locations": 1},
     3: {"max_staff_count": 10, "sms_monthly_limit": 500, "max_clients": 2000, "max_locations": 1},
-    4: {"max_staff_count": 25, "sms_monthly_limit": 2000, "max_clients": 0, "max_locations": 2},
-    5: {"max_staff_count": 50, "sms_monthly_limit": 5000, "max_clients": 0, "max_locations": 3},
+    4: {"max_staff_count": 25, "sms_monthly_limit": 2000, "max_clients": None, "max_locations": 2},
+    5: {"max_staff_count": 50, "sms_monthly_limit": 5000, "max_clients": None, "max_locations": 3},
 }
 
 
@@ -81,10 +81,13 @@ async def get_tenant_tier_level(session: AsyncSession, tenant_id: uuid.UUID) -> 
 
     subscription_result = await session.execute(select(Subscription).where(Subscription.tenant_id == tenant_id))
     subscription = subscription_result.scalar_one_or_none()
-    if subscription is not None and subscription.pricing_plan_id is not None:
-        plan = await session.get(PricingPlan, subscription.pricing_plan_id)
-        if plan is not None:
-            tier_level = int(plan.tier_level or FREE_TIER)
+    if subscription is not None:
+        if subscription.status in DEAD_SUBSCRIPTION_STATUSES:
+            tier_level = FREE_TIER
+        elif subscription.pricing_plan_id is not None:
+            plan = await session.get(PricingPlan, subscription.pricing_plan_id)
+            if plan is not None:
+                tier_level = int(plan.tier_level or FREE_TIER)
     return tier_level
 
 
@@ -114,7 +117,8 @@ async def check_soft_gate(session: AsyncSession, tenant_id: uuid.UUID, feature: 
     if limit_key is None:
         return
 
-    limit = int((TIER_DEFAULT_LIMITS.get(tier_level) or {}).get(limit_key, 0))
+    limit_raw = (TIER_DEFAULT_LIMITS.get(tier_level) or {}).get(limit_key, None)
+    limit = None if limit_raw is None else int(limit_raw)
     plan = await get_current_plan(session, tenant_id)
     if plan is not None and isinstance(plan.features, dict):
         configured = plan.features.get(limit_key)
@@ -144,7 +148,7 @@ async def check_soft_gate(session: AsyncSession, tenant_id: uuid.UUID, feature: 
     else:
         count = 0
 
-    if limit > 0 and count >= limit:
+    if limit is not None and count >= limit:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"Limit reached for '{feature}': {count}/{limit}. Upgrade your plan to increase this limit.",
@@ -162,7 +166,3 @@ def require_plan_access(feature: str):
         return current_user
 
     return _dep
-
-
-async def downgrade_expired_trials(session: AsyncSession) -> int:
-    return await SubscriptionService.process_expired_trials(session)

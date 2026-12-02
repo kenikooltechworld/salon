@@ -16,10 +16,10 @@ depends_on = None
 def upgrade() -> None:
     op.add_column("users", sa.Column("country_code", sa.String(3), nullable=True))
     op.add_column("staff", sa.Column("country_code", sa.String(3), nullable=True))
-    op.add_column("customer", sa.Column("country_code", sa.String(3), nullable=True))
+    op.add_column("customers", sa.Column("country_code", sa.String(3), nullable=True))
 
 
 def downgrade() -> None:
-    op.drop_column("customer", "country_code")
+    op.drop_column("customers", "country_code")
     op.drop_column("staff", "country_code")
     op.drop_column("users", "country_code")

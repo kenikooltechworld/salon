@@ -7,6 +7,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.deps import require_plan_access
 from app.controllers.invoice_controller import InvoiceController
 from app.lib.deps import db_session, get_current_user, require_roles
 from app.models.user import User
@@ -30,7 +31,7 @@ async def list_invoices(
 @router.post("", response_model=InvoiceRead, status_code=status.HTTP_201_CREATED)
 async def create_invoice(
     data: InvoiceCreate,
-    current_user: User = Depends(require_roles("owner", "admin", "manager", "staff")),
+    current_user: User = Depends(require_plan_access("invoices")),
     session: AsyncSession = Depends(db_session),
 ):
     return await InvoiceController(session).create(current_user.tenant_id, data)
