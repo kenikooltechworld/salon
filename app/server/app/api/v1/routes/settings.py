@@ -592,7 +592,7 @@ async def owner_dashboard_revenue(current_user: User = Depends(get_current_user)
         select(
             Service.name,
             func.coalesce(func.sum(Appointment.price), 0).label("revenue"),
-        ).join(Service, Service.id == Appointment.service_id).where(
+        ).join(Service, Service.id == cast(Appointment.service_id, PG_UUID)).where(
             Appointment.tenant_id == current_user.tenant_id,
             Appointment.start_time >= month_start,
             Appointment.status.in_(["completed", "confirmed", "scheduled"]),
@@ -603,7 +603,7 @@ async def owner_dashboard_revenue(current_user: User = Depends(get_current_user)
         select(
             Service.name,
             func.coalesce(func.sum(Appointment.price), 0).label("revenue"),
-        ).join(Service, Service.id == Appointment.service_id).where(
+        ).join(Service, Service.id == cast(Appointment.service_id, PG_UUID)).where(
             Appointment.tenant_id == current_user.tenant_id,
             Appointment.start_time >= month_start,
             Appointment.status.in_(["completed", "confirmed", "scheduled"]),
@@ -626,7 +626,7 @@ async def owner_dashboard_revenue(current_user: User = Depends(get_current_user)
             UserModel.last_name,
             func.coalesce(func.sum(Appointment.price), 0).label("revenue"),
         ).join(Staff, Staff.id == Appointment.staff_id)
-        .join(UserModel, UserModel.id == Staff.user_id)
+        .join(UserModel, UserModel.id == cast(Staff.user_id, PG_UUID))
         .where(
             Appointment.tenant_id == current_user.tenant_id,
             Appointment.start_time >= month_start,
@@ -640,7 +640,7 @@ async def owner_dashboard_revenue(current_user: User = Depends(get_current_user)
             UserModel.last_name,
             func.coalesce(func.sum(Appointment.price), 0).label("revenue"),
         ).join(Staff, Staff.id == Appointment.staff_id)
-        .join(UserModel, UserModel.id == Staff.user_id)
+        .join(UserModel, UserModel.id == cast(Staff.user_id, PG_UUID))
         .where(
             Appointment.tenant_id == current_user.tenant_id,
             Appointment.start_time >= month_start,
