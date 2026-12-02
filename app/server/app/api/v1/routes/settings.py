@@ -387,9 +387,12 @@ async def put_operational_settings(
 async def owner_dashboard_metrics(current_user: User = Depends(get_current_user), session: AsyncSession = Depends(db_session)):
     _require_owner(current_user)
     now = datetime.now(timezone.utc)
-    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    week_start = now - timedelta(days=now.weekday())
     today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    today_end = today_start + timedelta(days=1)
+    week_start = today_start - timedelta(days=today_start.weekday())
+    week_end = week_start + timedelta(days=7)
+    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    month_end = (month_start.replace(day=28) + timedelta(days=4)).replace(day=1)
     last_month_start = (month_start - timedelta(days=1)).replace(day=1)
     appointment_statuses = ["scheduled", "confirmed", "in_progress", "completed"]
 
@@ -397,6 +400,7 @@ async def owner_dashboard_metrics(current_user: User = Depends(get_current_user)
         select(func.count(Appointment.id)).where(
             Appointment.tenant_id == current_user.tenant_id,
             Appointment.start_time >= month_start,
+            Appointment.start_time < month_end,
             Appointment.status.in_(appointment_statuses),
         )
     )
@@ -404,6 +408,7 @@ async def owner_dashboard_metrics(current_user: User = Depends(get_current_user)
         select(func.count(Appointment.id)).where(
             Appointment.tenant_id == current_user.tenant_id,
             Appointment.start_time >= today_start,
+            Appointment.start_time < today_end,
             Appointment.status.in_(appointment_statuses),
         )
     )
@@ -411,6 +416,7 @@ async def owner_dashboard_metrics(current_user: User = Depends(get_current_user)
         select(func.count(Appointment.id)).where(
             Appointment.tenant_id == current_user.tenant_id,
             Appointment.start_time >= week_start,
+            Appointment.start_time < week_end,
             Appointment.status.in_(appointment_statuses),
         )
     )
@@ -426,6 +432,7 @@ async def owner_dashboard_metrics(current_user: User = Depends(get_current_user)
         select(func.coalesce(func.sum(Payment.amount), 0)).where(
             Payment.tenant_id == current_user.tenant_id,
             Payment.created_at >= month_start,
+            Payment.created_at < month_end,
             Payment.status == "success",
         )
     )
@@ -471,7 +478,7 @@ async def owner_dashboard_metrics(current_user: User = Depends(get_current_user)
         ).where(
             Appointment.tenant_id == current_user.tenant_id,
             Appointment.start_time >= week_start,
-            Appointment.start_time < week_start + timedelta(days=7),
+            Appointment.start_time < week_end,
             Appointment.status.in_(appointment_statuses),
         )
     )

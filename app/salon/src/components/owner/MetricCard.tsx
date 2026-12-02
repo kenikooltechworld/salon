@@ -1,5 +1,5 @@
 import { Box, Button, Card, Flex, Skeleton, Stack, Text } from "@chakra-ui/react"
-import { LuCheck, LuTrendingDown, LuTrendingUp } from "react-icons/lu"
+import { LuRefreshCw, LuTrendingDown, LuTrendingUp } from "react-icons/lu"
 import type { ReactNode } from "react"
 
 interface MetricCardProps {
@@ -54,7 +54,7 @@ export function MetricCard({
           <Text fontSize="xs" color="fg.muted">{error || "Network error. Please try again."}</Text>
           {onRetry && (
             <Button variant="outline" size="xs" onClick={(e) => { e.stopPropagation(); onRetry() }} w="full">
-              <LuCheck size={14} /> Retry
+              <LuRefreshCw size={14} /> Retry
             </Button>
           )}
         </Card.Body>
@@ -94,7 +94,7 @@ export function MetricCard({
         )}
         {onRetry && (
           <Button variant="ghost" size="xs" onClick={(e) => { e.stopPropagation(); onRetry() }} title="Refresh this metric" px="2">
-            <LuCheck size={14} />
+            <LuRefreshCw size={14} />
           </Button>
         )}
       </Card.Body>
