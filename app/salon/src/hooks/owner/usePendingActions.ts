@@ -6,10 +6,10 @@ export function usePendingActions() {
   return useQuery<PendingAction[], Error>({
     queryKey: ["owner", "pending-actions"],
     queryFn: async () => {
-      const res = await apiClient.get<{ data: PendingAction[] }>(
+      const res = await apiClient.get<{ data: { actions: PendingAction[]; total: number } }>(
         "/owner/dashboard/pending-actions"
       )
-      return res.data.data
+      return res.data.data.actions
     },
     staleTime: 30_000,
   })

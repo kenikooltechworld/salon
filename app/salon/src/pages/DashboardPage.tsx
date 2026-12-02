@@ -1,12 +1,8 @@
 import { useNavigate } from "react-router-dom"
 import {
-  Box,
-  Button,
-  Flex,
   Grid,
   SimpleGrid,
   Stack,
-  Skeleton,
 } from "@chakra-ui/react"
 import { LuTriangle, LuTrendingUp, LuCalendar, LuStar, LuBox } from "react-icons/lu"
 import { useOwnerMetrics, useUpcomingAppointments, usePendingActions, useRevenueAnalytics, useStaffPerformance } from "@/hooks/owner"
@@ -17,19 +13,18 @@ import { PendingActions } from "@/components/owner/PendingActions"
 import { RevenueChart } from "@/components/owner/RevenueChart"
 import { StaffPerformance } from "@/components/owner/StaffPerformance"
 import { formatCurrency } from "@/lib/utils/format"
-
-const currency = "NGN"
+import { useCurrency } from "@/components/ui/naira"
+import type { Appointment, PendingAction } from "@/features/auth/types"
 
 export default function DashboardPage() {
   const navigate = useNavigate()
+  const currency = useCurrency()
 
   const { data: metrics, isLoading: metricsLoading, error: metricsError, refetch: refetchMetrics } = useOwnerMetrics()
-  const { data: appointments, isLoading: appointmentsLoading, error: appointmentsError } = useUpcomingAppointments()
+  const { data: appointments, isLoading: appointmentsLoading, error: appointmentsError, refetch: refetchAppointments } = useUpcomingAppointments()
   const { data: pendingActions, isLoading: pendingActionsLoading, error: pendingActionsError, refetch: refetchPendingActions } = usePendingActions()
   const { data: revenue, isLoading: revenueLoading, error: revenueError, refetch: refetchRevenue } = useRevenueAnalytics()
   const { data: staff, isLoading: staffLoading, error: staffError, refetch: refetchStaff } = useStaffPerformance()
-
-  const isLoading = metricsLoading || pendingActionsLoading || revenueLoading || staffLoading || appointmentsLoading
 
   const handleMetricClick = (type: string) => {
     switch (type) {
@@ -38,37 +33,17 @@ export default function DashboardPage() {
       case "satisfaction": navigate("/customers"); break
       case "utilization": navigate("/staff"); break
       case "payments": navigate("/revenue"); break
-      case "inventory": navigate("/inventory"); break
       default: break
     }
   }
 
-  const handleAppointmentClick = (appointment: any) => {
+  const handleAppointmentClick = (appointment: Appointment) => {
     navigate(`/bookings/${appointment.id}`)
-  }
-
-  if (isLoading) {
-    return (
-      <Stack maxW="6xl" mx="auto" p={{ base: 4, md: 6 }} gap={6}>
-        <Skeleton h="8" />
-        <Skeleton h="40" />
-        <SimpleGrid columns={{ base: 1, md: 2, lg: 4 }} gap={4}>
-          {[1, 2, 3, 4].map((i) => (
-            <Box key={i}><Skeleton h="8" mt="2" /></Box>
-          ))}
-        </SimpleGrid>
-      </Stack>
-    )
   }
 
   return (
     <Stack maxW="6xl" mx="auto" p={{ base: 4, md: 6 }} gap={6}>
-      <Flex align="start" justify="space-between" gap={4} wrap="wrap">
-        <DashboardHeader onSettingsClick={() => navigate("/settings")} />
-        <Button variant="outline" onClick={() => navigate("/settings")} title="Settings">
-          <LuTriangle size={20} />
-        </Button>
-      </Flex>
+      <DashboardHeader onSettingsClick={() => navigate("/settings")} />
 
       <Grid columns={{ base: 1, md: 2, lg: 3 }} gap={4}>
         <MetricCard
@@ -96,8 +71,8 @@ export default function DashboardPage() {
         />
         <MetricCard
           title="Customer Satisfaction"
-          value={metrics?.satisfaction.score ?? 0}
-          unit="/5"
+          value={metrics?.satisfaction.count ? metrics.satisfaction.score : "N/A"}
+          unit={metrics?.satisfaction.count ? "/5" : ""}
           trend={metrics?.satisfaction.trend ?? "neutral"}
           comparison={`Based on ${metrics?.satisfaction.count ?? 0} reviews`}
           icon={<LuStar size={20} />}
@@ -108,9 +83,11 @@ export default function DashboardPage() {
         />
         <MetricCard
           title="Staff Utilization"
-          value={metrics?.staffUtilization.percentage ?? 0}
-          unit="%"
-          comparison={`${metrics?.staffUtilization.bookedHours ?? 0} of ${metrics?.staffUtilization.availableHours ?? 0} hours booked`}
+          value={metrics?.staffUtilization.availableHours ? metrics.staffUtilization.percentage : "N/A"}
+          unit={metrics?.staffUtilization.availableHours ? "%" : ""}
+          comparison={metrics?.staffUtilization.availableHours
+            ? `${metrics.staffUtilization.bookedHours} of ${metrics.staffUtilization.availableHours} hours booked`
+            : "No active staff capacity available"}
           icon={<LuTrendingUp size={20} />}
           isLoading={metricsLoading}
           error={metricsError?.message}
@@ -129,13 +106,14 @@ export default function DashboardPage() {
         />
         <MetricCard
           title="Low Stock Items"
-          value={metrics?.inventoryStatus.lowStockCount ?? 0}
-          comparison={`${metrics?.inventoryStatus.expiringCount ?? 0} expiring soon`}
+          value={metrics?.inventoryStatus.lowStockCount ?? "N/A"}
+          comparison={metrics?.inventoryStatus.lowStockCount == null
+            ? "Inventory tracking is not available"
+            : `${metrics.inventoryStatus.expiringCount ?? 0} expiring soon`}
           icon={<LuBox size={20} />}
           isLoading={metricsLoading}
           error={metricsError?.message}
           onRetry={refetchMetrics}
-          onClick={() => handleMetricClick("inventory")}
         />
       </Grid>
 
@@ -143,6 +121,7 @@ export default function DashboardPage() {
         appointments={appointments ?? []}
         isLoading={appointmentsLoading}
         error={appointmentsError?.message}
+        onRetry={refetchAppointments}
         onAppointmentClick={handleAppointmentClick}
       />
 
@@ -151,27 +130,29 @@ export default function DashboardPage() {
         isLoading={pendingActionsLoading}
         error={pendingActionsError?.message}
         onRetry={refetchPendingActions}
-        onMarkComplete={() => {}}
-        onDismiss={() => {}}
-        isMarkingComplete={false}
-        isDismissing={false}
+        onReview={(action: PendingAction) => {
+          if (action.actionUrl) navigate(action.actionUrl)
+        }}
       />
 
-      <RevenueChart
-        data={revenue}
-        isLoading={revenueLoading}
-        error={revenueError?.message}
-        onRetry={refetchRevenue}
-        currency={currency}
-      />
-      <StaffPerformance
-        data={staff}
-        currency={currency}
-        isLoading={staffLoading}
-        error={staffError?.message}
-        onRetry={refetchStaff}
-        onStaffClick={() => navigate("/staff")}
-      />
+      <SimpleGrid columns={{ base: 1, lg: 2 }} gap={6} alignItems="start">
+        <RevenueChart
+          data={revenue}
+          isLoading={revenueLoading}
+          error={revenueError?.message}
+          onRetry={refetchRevenue}
+          currency={currency}
+        />
+        <StaffPerformance
+          data={staff}
+          currency={currency}
+          isLoading={staffLoading}
+          error={staffError?.message}
+          onRetry={refetchStaff}
+          onViewAllStaff={() => navigate("/staff")}
+          onStaffClick={() => navigate("/staff")}
+        />
+      </SimpleGrid>
     </Stack>
   )
 }

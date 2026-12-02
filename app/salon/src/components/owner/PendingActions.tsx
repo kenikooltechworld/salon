@@ -7,10 +7,7 @@ interface PendingActionsProps {
   isLoading?: boolean
   error?: string
   onRetry?: () => void
-  onMarkComplete?: (actionId: string) => void
-  onDismiss?: (actionId: string) => void
-  isMarkingComplete?: boolean
-  isDismissing?: boolean
+  onReview?: (action: PendingAction) => void
 }
 
 const typeIcons: Record<string, React.ReactNode> = {
@@ -26,10 +23,7 @@ export function PendingActions({
   isLoading = false,
   error,
   onRetry,
-  onMarkComplete,
-  onDismiss,
-  isMarkingComplete = false,
-  isDismissing = false,
+  onReview,
 }: PendingActionsProps) {
   const safeActions = Array.isArray(actions) ? actions : []
 
@@ -113,14 +107,11 @@ export function PendingActions({
                 </div>
                 <p className="text-xs text.fg.muted">Due: {action.dueDate}</p>
               </div>
-              <div className="flex gap-2 ml-2">
-                <Button type="button" variant="ghost" size="sm" onClick={() => onMarkComplete?.(action.id)} disabled={isMarkingComplete} title="Mark as complete">
-                  <CheckIcon size={16} />
+              {action.actionUrl && onReview && (
+                <Button type="button" variant="outline" size="sm" ml="2" onClick={() => onReview(action)}>
+                  Review
                 </Button>
-                <Button type="button" variant="ghost" size="sm" onClick={() => onDismiss?.(action.id)} disabled={isDismissing} title="Dismiss">
-                  <XIcon size={16} />
-                </Button>
-              </div>
+              )}
             </div>
           ))}
           {hasMore && (

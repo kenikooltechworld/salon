@@ -67,7 +67,7 @@ export function MetricCard({
   return (
     <Card.Root
       _hover={{ boxShadow: "md", transition: "box-shadow 0.2s" }}
-      cursor="pointer"
+      cursor={onClick ? "pointer" : "default"}
       onClick={onClick}
     >
       <Card.Header pb="3">

@@ -77,13 +77,13 @@ export interface DashboardMetrics {
     totalAmount: number
   }
   inventoryStatus: {
-    lowStockCount: number
-    expiringCount: number
+    lowStockCount: number | null
+    expiringCount: number | null
   }
 }
 
 export interface DashboardPendingActions {
-  data: { total: number };
+  data: { actions: PendingAction[]; total: number };
 }
 
 export interface PendingAction {
@@ -92,6 +92,7 @@ export interface PendingAction {
   description: string;
   priority: "high" | "medium" | "low";
   dueDate: string;
+  actionUrl?: string;
 }
 
 export interface RevenueAnalytics {

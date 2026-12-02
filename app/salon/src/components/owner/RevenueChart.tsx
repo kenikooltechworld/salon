@@ -1,4 +1,4 @@
-import { Button, Card, Skeleton } from "@chakra-ui/react"
+import { Box, Button, Card, Flex, Skeleton, Stack, Text } from "@chakra-ui/react"
 import { ChartIcon, DownloadIcon } from "@/components/icons"
 import { formatCurrency } from "@/lib/utils/format"
 import type { RevenueAnalytics } from "@/features/auth/types"
@@ -160,6 +160,7 @@ export function RevenueChart({
       : period === "weekly"
         ? data?.weeklyRevenue
         : data?.monthlyRevenue
+  const maxRevenue = Math.max(0, ...(chartData ?? []).map((point) => point.revenue))
 
   if (!chartData || chartData.length === 0) {
     return (
@@ -240,6 +241,37 @@ export function RevenueChart({
         </div>
       </Card.Header>
       <Card.Body className="space-y-6">
+        <Box overflowX="auto" aria-label={`${period} revenue chart`}>
+          <Flex align="end" gap="3" minW="max-content" h="64" px="2" role="img" aria-label={`Revenue by ${period} period`}>
+            {chartData.map((point) => {
+              const height = maxRevenue > 0 ? Math.max((point.revenue / maxRevenue) * 78, 2) : 2
+              const parsedDate = new Date(point.date)
+              const label = point.label || (
+                Number.isNaN(parsedDate.getTime())
+                  ? point.date
+                  : parsedDate.toLocaleDateString(undefined, { month: "short", day: "numeric" })
+              )
+              return (
+                <Stack key={point.date} align="center" justify="end" gap="2" h="full" minW="12">
+                  <Text fontSize="xs" color="fg.muted" title={formatCurrency(point.revenue, currency)}>
+                    {formatCurrency(point.revenue, currency)}
+                  </Text>
+                  <Box
+                    role="presentation"
+                    w="8"
+                    h={`${height}%`}
+                    minH="1"
+                    bg="blue.500"
+                    roundedTop="sm"
+                    title={`${label}: ${formatCurrency(point.revenue, currency)}`}
+                  />
+                  <Text fontSize="xs" color="fg.muted" whiteSpace="nowrap">{label}</Text>
+                </Stack>
+              )
+            })}
+          </Flex>
+        </Box>
+
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="space-y-1">
             <p className="text-xs" style={{ color: "var(--fg.muted)" }}>

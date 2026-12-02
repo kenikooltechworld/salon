@@ -11,10 +11,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.lib.deps import db_session, get_current_user
 from app.models.appointment import Appointment
+from app.models.appointment_history import AppointmentHistory
 from app.models.customer import Customer
+from app.models.payment import Payment
 from app.models.service import Service
 from app.models.staff import Staff
 from app.models.subscription import Subscription
+from app.models.time_off_request import TimeOffRequest
 from app.models.user import User
 from app.schemas.auth import TenantRead
 from app.schemas.tenant_settings import (
@@ -387,38 +390,103 @@ async def owner_dashboard_metrics(current_user: User = Depends(get_current_user)
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     week_start = now - timedelta(days=now.weekday())
     today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    last_month_start = (month_start - timedelta(days=1)).replace(day=1)
+    appointment_statuses = ["scheduled", "confirmed", "in_progress", "completed"]
 
     appt_count = await session.scalar(
-        select(func.count(Appointment.id)).where(Appointment.tenant_id == current_user.tenant_id, Appointment.start_time >= month_start)
-    )
-    today_count = await session.scalar(
-        select(func.count(Appointment.id)).where(Appointment.tenant_id == current_user.tenant_id, Appointment.start_time >= today_start)
-    )
-    week_count = await session.scalar(
-        select(func.count(Appointment.id)).where(Appointment.tenant_id == current_user.tenant_id, Appointment.start_time >= week_start)
-    )
-    revenue = await session.scalar(
-        select(func.coalesce(func.sum(Appointment.price), 0)).where(
+        select(func.count(Appointment.id)).where(
             Appointment.tenant_id == current_user.tenant_id,
             Appointment.start_time >= month_start,
-            Appointment.status.in_(["completed", "confirmed", "scheduled"]),
+            Appointment.status.in_(appointment_statuses),
         )
     )
-    last_month_start = (month_start - timedelta(days=1)).replace(day=1)
-    last_month_rev = await session.scalar(
-        select(func.coalesce(func.sum(Appointment.price), 0)).where(
+    today_count = await session.scalar(
+        select(func.count(Appointment.id)).where(
+            Appointment.tenant_id == current_user.tenant_id,
+            Appointment.start_time >= today_start,
+            Appointment.status.in_(appointment_statuses),
+        )
+    )
+    week_count = await session.scalar(
+        select(func.count(Appointment.id)).where(
+            Appointment.tenant_id == current_user.tenant_id,
+            Appointment.start_time >= week_start,
+            Appointment.status.in_(appointment_statuses),
+        )
+    )
+    previous_month_count = await session.scalar(
+        select(func.count(Appointment.id)).where(
             Appointment.tenant_id == current_user.tenant_id,
             Appointment.start_time >= last_month_start,
             Appointment.start_time < month_start,
-            Appointment.status.in_(["completed", "confirmed", "scheduled"]),
+            Appointment.status.in_(appointment_statuses),
         )
     )
-    customers = await session.scalar(select(func.count(Customer.id)).where(Customer.tenant_id == current_user.tenant_id))
+    current_revenue = await session.scalar(
+        select(func.coalesce(func.sum(Payment.amount), 0)).where(
+            Payment.tenant_id == current_user.tenant_id,
+            Payment.created_at >= month_start,
+            Payment.status == "success",
+        )
+    )
+    previous_revenue = await session.scalar(
+        select(func.coalesce(func.sum(Payment.amount), 0)).where(
+            Payment.tenant_id == current_user.tenant_id,
+            Payment.created_at >= last_month_start,
+            Payment.created_at < month_start,
+            Payment.status == "success",
+        )
+    )
+    rating_result = await session.execute(
+        select(func.avg(AppointmentHistory.rating), func.count(AppointmentHistory.rating)).where(
+            AppointmentHistory.tenant_id == current_user.tenant_id,
+            AppointmentHistory.rating.is_not(None),
+        )
+    )
+    average_rating, rating_count = rating_result.one()
 
-    rev_value = float(revenue) if isinstance(revenue, Decimal) else float(revenue or 0)
-    last_val = float(last_month_rev) if isinstance(last_month_rev, Decimal) else float(last_month_rev or 0)
-    trend_pct = ((rev_value - last_val) / last_val * 100) if last_val > 0 else 0
+    pending_payment_result = await session.execute(
+        select(func.count(Payment.id), func.coalesce(func.sum(Payment.amount), 0)).where(
+            Payment.tenant_id == current_user.tenant_id,
+            Payment.status == "pending",
+        )
+    )
+    pending_payment_count, pending_payment_amount = pending_payment_result.one()
+
+    active_staff_count = await session.scalar(
+        select(func.count(Staff.id)).where(
+            Staff.tenant_id == current_user.tenant_id,
+            Staff.status == "active",
+        )
+    )
+    booked_seconds = await session.scalar(
+        select(
+            func.coalesce(
+                func.sum(
+                    func.extract("epoch", Appointment.end_time)
+                    - func.extract("epoch", Appointment.start_time)
+                ),
+                0,
+            )
+        ).where(
+            Appointment.tenant_id == current_user.tenant_id,
+            Appointment.start_time >= week_start,
+            Appointment.start_time < week_start + timedelta(days=7),
+            Appointment.status.in_(appointment_statuses),
+        )
+    )
+    booked_hours = float(booked_seconds or 0) / 3600
+    available_hours = int(active_staff_count or 0) * 40
+
+    rev_value = float(current_revenue or 0)
+    last_val = float(previous_revenue or 0)
+    trend_pct = ((rev_value - last_val) / last_val * 100) if last_val > 0 else (100 if rev_value > 0 else 0)
     trend = "up" if trend_pct > 0 else "down" if trend_pct < 0 else "neutral"
+    appointment_trend = (
+        "up" if (appt_count or 0) > (previous_month_count or 0)
+        else "down" if (appt_count or 0) < (previous_month_count or 0)
+        else "neutral"
+    )
 
     return {
         "data": {
@@ -432,25 +500,25 @@ async def owner_dashboard_metrics(current_user: User = Depends(get_current_user)
                 "today": int(today_count or 0),
                 "thisWeek": int(week_count or 0),
                 "thisMonth": int(appt_count or 0),
-                "trend": trend,
+                "trend": appointment_trend,
             },
             "satisfaction": {
-                "score": 4.7,
-                "count": 0,
+                "score": float(average_rating or 0),
+                "count": int(rating_count or 0),
                 "trend": "neutral",
             },
             "staffUtilization": {
-                "percentage": 0.0,
-                "bookedHours": 0.0,
-                "availableHours": 0.0,
+                "percentage": round(booked_hours / available_hours * 100, 2) if available_hours else 0.0,
+                "bookedHours": round(booked_hours, 2),
+                "availableHours": float(available_hours),
             },
             "pendingPayments": {
-                "count": 0,
-                "totalAmount": 0.0,
+                "count": int(pending_payment_count or 0),
+                "totalAmount": float(pending_payment_amount or 0),
             },
             "inventoryStatus": {
-                "lowStockCount": 0,
-                "expiringCount": 0,
+                "lowStockCount": None,
+                "expiringCount": None,
             },
         }
     }
@@ -460,14 +528,60 @@ async def owner_dashboard_metrics(current_user: User = Depends(get_current_user)
 async def owner_dashboard_pending_actions(current_user: User = Depends(get_current_user), session: AsyncSession = Depends(db_session)):
     _require_owner(current_user)
     now = datetime.now(timezone.utc)
-    pending = await session.scalar(
-        select(func.count(Appointment.id)).where(
-            Appointment.tenant_id == current_user.tenant_id,
-            Appointment.status.in_(["scheduled", "pending"]),
-            Appointment.start_time >= now - timedelta(days=1),
+    payments_result = await session.execute(
+        select(Payment).where(
+            Payment.tenant_id == current_user.tenant_id,
+            Payment.status == "pending",
+        ).order_by(Payment.created_at.asc()).limit(10)
+    )
+    time_off_result = await session.execute(
+        select(TimeOffRequest).where(
+            TimeOffRequest.tenant_id == current_user.tenant_id,
+            TimeOffRequest.status == "pending",
+        ).order_by(TimeOffRequest.requested_at.asc()).limit(10)
+    )
+    payment_count = await session.scalar(
+        select(func.count(Payment.id)).where(
+            Payment.tenant_id == current_user.tenant_id,
+            Payment.status == "pending",
         )
     )
-    return {"data": {"total": int(pending or 0)}}
+    time_off_count = await session.scalar(
+        select(func.count(TimeOffRequest.id)).where(
+            TimeOffRequest.tenant_id == current_user.tenant_id,
+            TimeOffRequest.status == "pending",
+        )
+    )
+
+    actions = [
+        {
+            "id": str(payment.id),
+            "type": "payment",
+            "description": f"Payment of {payment.amount} is pending",
+            "priority": "high" if (now - payment.created_at).days >= 3 else "medium",
+            "dueDate": payment.created_at.isoformat(),
+            "actionUrl": "/revenue",
+        }
+        for payment in payments_result.scalars().all()
+    ]
+    actions.extend(
+        {
+            "id": str(request.id),
+            "type": "staff",
+            "description": "Time-off request awaiting review",
+            "priority": "medium",
+            "dueDate": request.requested_at.isoformat(),
+            "actionUrl": "/staff",
+        }
+        for request in time_off_result.scalars().all()
+    )
+    actions.sort(key=lambda action: ({"high": 0, "medium": 1, "low": 2}[action["priority"]], action["dueDate"]))
+    return {
+        "data": {
+            "actions": actions[:10],
+            "total": int(payment_count or 0) + int(time_off_count or 0),
+        }
+    }
 
 
 @router.get("/owner/dashboard/appointments")
