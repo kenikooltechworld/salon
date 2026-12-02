@@ -417,3 +417,287 @@ async def owner_dashboard_pending_actions(current_user: User = Depends(get_curre
         )
     )
     return {"data": {"total": int(pending or 0)}}
+
+
+@router.get("/owner/dashboard/appointments")
+async def owner_dashboard_appointments(
+    status: str = "upcoming",
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(db_session),
+):
+    _require_owner(current_user)
+    now = datetime.now(timezone.utc)
+
+    query = select(Appointment).where(Appointment.tenant_id == current_user.tenant_id)
+
+    if status == "upcoming":
+        query = query.where(Appointment.start_time >= now, Appointment.status.in_(["scheduled", "confirmed"]))
+    elif status == "past":
+        query = query.where(Appointment.start_time < now)
+    elif status == "all":
+        pass
+    else:
+        query = query.where(Appointment.status == status)
+
+    query = query.order_by(Appointment.start_time.asc()).limit(50)
+
+    result = await session.execute(query)
+    appointments = result.scalars().all()
+
+    # Build response with customer/service/staff names
+    from app.models.customer import Customer
+    from app.models.service import Service
+    from app.models.staff import Staff
+
+    appointment_data = []
+    for appt in appointments:
+        customer = await session.get(Customer, appt.customer_id) if appt.customer_id else None
+        service = await session.get(Service, appt.service_id)
+        staff = await session.get(Staff, appt.staff_id)
+
+        appointment_data.append({
+            "id": str(appt.id),
+            "customerName": (customer.first_name + " " + customer.last_name) if customer else (appt.guest_name or "Walk-in"),
+            "serviceName": service.name if service else "Unknown Service",
+            "staffName": (staff.firstName + " " + staff.lastName) if staff else "Unknown Staff",
+            "startTime": appt.start_time.isoformat(),
+            "endTime": appt.end_time.isoformat(),
+            "status": appt.status,
+        })
+
+    return {"data": appointment_data}
+
+
+@router.get("/owner/dashboard/revenue")
+async def owner_dashboard_revenue(current_user: User = Depends(get_current_user), session: AsyncSession = Depends(db_session)):
+    _require_owner(current_user)
+    now = datetime.now(timezone.utc)
+    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    last_month_start = (month_start - timedelta(days=1)).replace(day=1)
+
+    # Current month revenue
+    current_revenue = await session.scalar(
+        select(func.coalesce(func.sum(Appointment.price), 0)).where(
+            Appointment.tenant_id == current_user.tenant_id,
+            Appointment.start_time >= month_start,
+            Appointment.status.in_(["completed", "confirmed", "scheduled"]),
+        )
+    )
+    # Last month revenue
+    last_revenue = await session.scalar(
+        select(func.coalesce(func.sum(Appointment.price), 0)).where(
+            Appointment.tenant_id == current_user.tenant_id,
+            Appointment.start_time >= last_month_start,
+            Appointment.start_time < month_start,
+            Appointment.status.in_(["completed", "confirmed", "scheduled"]),
+        )
+    )
+
+    current_val = float(current_revenue) if isinstance(current_revenue, Decimal) else float(current_revenue or 0)
+    last_val = float(last_revenue) if isinstance(last_revenue, Decimal) else float(last_revenue or 0)
+
+    growth = ((current_val - last_val) / last_val * 100) if last_val > 0 else 0
+
+    # Daily revenue for current month
+    daily_result = await session.execute(
+        select(
+            func.date(Appointment.start_time).label("date"),
+            func.coalesce(func.sum(Appointment.price), 0).label("revenue"),
+        ).where(
+            Appointment.tenant_id == current_user.tenant_id,
+            Appointment.start_time >= month_start,
+            Appointment.status.in_(["completed", "confirmed", "scheduled"]),
+        ).group_by(func.date(Appointment.start_time)).order_by(func.date(Appointment.start_time))
+    )
+    daily_revenue = [{"date": str(row.date), "revenue": float(row.revenue) if isinstance(row.revenue, Decimal) else float(row.revenue or 0)} for row in daily_result.all()]
+
+    # Weekly revenue
+    weekly_result = await session.execute(
+        select(
+            func.date_trunc("week", Appointment.start_time).label("week_start"),
+            func.coalesce(func.sum(Appointment.price), 0).label("revenue"),
+        ).where(
+            Appointment.tenant_id == current_user.tenant_id,
+            Appointment.start_time >= month_start,
+            Appointment.status.in_(["completed", "confirmed", "scheduled"]),
+        ).group_by(func.date_trunc("week", Appointment.start_time)).order_by(func.date_trunc("week", Appointment.start_time))
+    )
+    weekly_revenue = [{"date": str(row.week_start), "revenue": float(row.revenue) if isinstance(row.revenue, Decimal) else float(row.revenue or 0)} for row in weekly_result.all()]
+
+    # Monthly revenue (last 6 months)
+    six_months_ago = month_start - timedelta(days=180)
+    monthly_result = await session.execute(
+        select(
+            func.date_trunc("month", Appointment.start_time).label("month_start"),
+            func.coalesce(func.sum(Appointment.price), 0).label("revenue"),
+        ).where(
+            Appointment.tenant_id == current_user.tenant_id,
+            Appointment.start_time >= six_months_ago,
+            Appointment.status.in_(["completed", "confirmed", "scheduled"]),
+        ).group_by(func.date_trunc("month", Appointment.start_time)).order_by(func.date_trunc("month", Appointment.start_time))
+    )
+    monthly_revenue = [{"date": str(row.month_start), "revenue": float(row.revenue) if isinstance(row.revenue, Decimal) else float(row.revenue or 0)} for row in monthly_result.all()]
+
+    # By service
+    service_result = await session.execute(
+        select(
+            Service.name,
+            func.coalesce(func.sum(Appointment.price), 0).label("revenue"),
+        ).join(Service, Service.id == Appointment.service_id).where(
+            Appointment.tenant_id == current_user.tenant_id,
+            Appointment.start_time >= month_start,
+            Appointment.status.in_(["completed", "confirmed", "scheduled"]),
+        ).group_by(Service.name).order_by(func.sum(Appointment.price).desc())
+    )
+    total_svc_rev = sum(float(row.revenue) if isinstance(row.revenue, Decimal) else float(row.revenue or 0) for row in service_result.all())
+    service_result2 = await session.execute(
+        select(
+            Service.name,
+            func.coalesce(func.sum(Appointment.price), 0).label("revenue"),
+        ).join(Service, Service.id == Appointment.service_id).where(
+            Appointment.tenant_id == current_user.tenant_id,
+            Appointment.start_time >= month_start,
+            Appointment.status.in_(["completed", "confirmed", "scheduled"]),
+        ).group_by(Service.name).order_by(func.sum(Appointment.price).desc())
+    )
+    by_service = [
+        {
+            "serviceName": row.name,
+            "revenue": float(row.revenue) if isinstance(row.revenue, Decimal) else float(row.revenue or 0),
+            "percentage": ((float(row.revenue) if isinstance(row.revenue, Decimal) else float(row.revenue or 0)) / total_svc_rev * 100) if total_svc_rev > 0 else 0,
+        }
+        for row in service_result2.all()
+    ]
+
+    # By staff
+    staff_result = await session.execute(
+        select(
+            Staff.firstName,
+            Staff.lastName,
+            func.coalesce(func.sum(Appointment.price), 0).label("revenue"),
+        ).join(Staff, Staff.id == Appointment.staff_id).where(
+            Appointment.tenant_id == current_user.tenant_id,
+            Appointment.start_time >= month_start,
+            Appointment.status.in_(["completed", "confirmed", "scheduled"]),
+        ).group_by(Staff.id, Staff.firstName, Staff.lastName).order_by(func.sum(Appointment.price).desc())
+    )
+    total_staff_rev = sum(float(row.revenue) if isinstance(row.revenue, Decimal) else float(row.revenue or 0) for row in staff_result.all())
+    staff_result2 = await session.execute(
+        select(
+            Staff.firstName,
+            Staff.lastName,
+            func.coalesce(func.sum(Appointment.price), 0).label("revenue"),
+        ).join(Staff, Staff.id == Appointment.staff_id).where(
+            Appointment.tenant_id == current_user.tenant_id,
+            Appointment.start_time >= month_start,
+            Appointment.status.in_(["completed", "confirmed", "scheduled"]),
+        ).group_by(Staff.id, Staff.firstName, Staff.lastName).order_by(func.sum(Appointment.price).desc())
+    )
+    by_staff = [
+        {
+            "staffName": f"{row.firstName} {row.lastName}",
+            "revenue": float(row.revenue) if isinstance(row.revenue, Decimal) else float(row.revenue or 0),
+            "percentage": ((float(row.revenue) if isinstance(row.revenue, Decimal) else float(row.revenue or 0)) / total_staff_rev * 100) if total_staff_rev > 0 else 0,
+        }
+        for row in staff_result2.all()
+    ]
+
+    avg_daily = current_val / max(1, now.day)
+
+    return {
+        "data": {
+            "totalRevenue": current_val,
+            "averageDailyRevenue": avg_daily,
+            "growthPercentage": growth,
+            "dailyRevenue": daily_revenue,
+            "weeklyRevenue": weekly_revenue,
+            "monthlyRevenue": monthly_revenue,
+            "byService": by_service,
+            "byStaff": by_staff,
+        }
+    }
+
+
+@router.get("/owner/dashboard/staff")
+async def owner_dashboard_staff(current_user: User = Depends(get_current_user), session: AsyncSession = Depends(db_session)):
+    _require_owner(current_user)
+    now = datetime.now(timezone.utc)
+    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+    # Get all staff for this tenant
+    staff_result = await session.execute(
+        select(Staff).where(Staff.tenant_id == current_user.tenant_id, Staff.status == "active")
+    )
+    staff_members = staff_result.scalars().all()
+
+    top_staff = []
+    total_utilization = 0
+    total_satisfaction = 0
+    satisfaction_count = 0
+    total_attendance = 0
+
+    for staff in staff_members:
+        # Revenue for this staff this month
+        staff_revenue = await session.scalar(
+            select(func.coalesce(func.sum(Appointment.price), 0)).where(
+                Appointment.tenant_id == current_user.tenant_id,
+                Appointment.staff_id == staff.id,
+                Appointment.start_time >= month_start,
+                Appointment.status.in_(["completed", "confirmed", "scheduled"]),
+            )
+        )
+        staff_rev = float(staff_revenue) if isinstance(staff_revenue, Decimal) else float(staff_revenue or 0)
+
+        # Appointments count for utilization
+        appt_count = await session.scalar(
+            select(func.count(Appointment.id)).where(
+                Appointment.tenant_id == current_user.tenant_id,
+                Appointment.staff_id == staff.id,
+                Appointment.start_time >= month_start,
+            )
+        )
+
+        # Mock utilization (appointments / max possible ~ 200 hours/month)
+        utilization = min(100, (int(appt_count or 0) * 0.5))  # rough estimate: 30 min per appt
+
+        # Rating as satisfaction
+        satisfaction = float(staff.rating) if staff.rating else None
+        if satisfaction is not None:
+            total_satisfaction += satisfaction
+            satisfaction_count += 1
+
+        # Mock attendance (would need attendance model)
+        attendance = 95  # placeholder
+
+        total_utilization += utilization
+        total_attendance += attendance
+
+        top_staff.append({
+            "staffId": str(staff.id),
+            "staffName": f"{staff.firstName} {staff.lastName}",
+            "revenueRank": 0,  # will set after sorting
+            "revenue": staff_rev,
+            "revenueGrowth": 0,  # placeholder
+            "utilizationRate": utilization,
+            "satisfactionScore": satisfaction,
+            "attendanceRate": attendance,
+        })
+
+    # Sort by revenue and assign rank
+    top_staff.sort(key=lambda x: x["revenue"], reverse=True)
+    for i, s in enumerate(top_staff):
+        s["revenueRank"] = i + 1
+
+    staff_count = len(staff_members)
+    avg_utilization = total_utilization / staff_count if staff_count > 0 else 0
+    avg_satisfaction = total_satisfaction / satisfaction_count if satisfaction_count > 0 else None
+    avg_attendance = total_attendance / staff_count if staff_count > 0 else 0
+
+    return {
+        "data": {
+            "topStaff": top_staff,
+            "averageUtilization": avg_utilization,
+            "averageSatisfaction": avg_satisfaction,
+            "averageAttendance": avg_attendance,
+        }
+    }
