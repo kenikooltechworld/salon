@@ -106,6 +106,17 @@ class ReviewCreate(BaseModel):
     feedback: str | None = Field(default=None, max_length=1000)
 
 
+class SalonInfoResponse(BaseModel):
+    """Salon information for public booking page."""
+    id: str
+    name: str
+    description: str | None = None
+    email: str | None = None
+    logo_url: str | None = None
+    primary_color: str | None = None
+    secondary_color: str | None = None
+
+
 class ReviewRead(BaseModel):
     success: bool
     message: str

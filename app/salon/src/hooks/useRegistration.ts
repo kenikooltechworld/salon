@@ -7,6 +7,7 @@ export interface RegistrationData {
   owner_name: string;
   email: string;
   phone: string;
+  country_code?: string;
   password: string;
   address: string;
   bank_account?: string;

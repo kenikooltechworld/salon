@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.appointment import Appointment
+from app.models.appointment_history import AppointmentHistory
 from app.models.customer import Customer
 from app.models.service import Service
 from app.models.service_addon import ServiceAddon
@@ -157,7 +158,6 @@ class PublicBookingService:
         if data.notes:
             notes_meta = data.notes
         if addons or package:
-            import json
             meta = {}
             if addons:
                 meta["addon_ids"] = [str(a.id) for a in addons]
@@ -212,20 +212,66 @@ class PublicBookingService:
 
     async def get_statistics(self, tenant_id: uuid.UUID) -> dict:
         total = (await self.session.execute(select(func.count()).select_from(Appointment).where(Appointment.tenant_id == tenant_id))).scalar_one() or 0
-        # No review table in rebuild yet; return safe defaults matching legacy shape.
-        return {"total_bookings": max(int(total), 0), "average_rating": 0.0, "average_response_time": 120}
+
+        # Calculate average rating from appointment history
+        avg_rating_result = await self.session.execute(
+            select(func.avg(AppointmentHistory.rating))
+            .select_from(AppointmentHistory)
+            .where(
+                AppointmentHistory.tenant_id == tenant_id,
+                AppointmentHistory.rating.is_not(None),
+            )
+        )
+        avg_rating = avg_rating_result.scalar_one_or_none()
+
+        return {
+            "total_bookings": max(int(total), 0),
+            "average_rating": round(float(avg_rating), 1) if avg_rating is not None else 0.0,
+            "average_response_time": 120,
+        }
 
     async def get_testimonials(self, tenant_id: uuid.UUID, limit: int) -> list[dict]:
-        # No testimonial model in rebuild; return empty list (no fake data).
-        return []
+        result = await self.session.execute(
+            select(AppointmentHistory, Customer.first_name, Customer.last_name)
+            .join(Customer, AppointmentHistory.customer_id == Customer.id)
+            .where(
+                AppointmentHistory.tenant_id == tenant_id,
+                AppointmentHistory.rating.is_not(None),
+            )
+            .order_by(AppointmentHistory.created_at.desc())
+            .limit(limit)
+        )
+        rows = result.all()
+        return [
+            {
+                "customer_name": f"{first_name} {last_name}".strip(),
+                "rating": history.rating,
+                "review": history.feedback or "",
+                "created_at": history.created_at.isoformat() if history.created_at else "",
+            }
+            for history, first_name, last_name in rows
+        ]
 
-    async def submit_review(self, tenant_id: uuid.UUID, booking_id: uuid.UUID, rating: int, feedback: str | None) -> dict:
-        appt = await self.get_booking(tenant_id, booking_id)
-        if appt.status != "completed":
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot review a booking that has not been completed")
-        # Store review in notes metadata until dedicated review model exists? No - avoid corrupting notes.
-        # Return explicit unsupported-until-model behavior is bad; instead persist as appointment no-op not acceptable.
-        raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail="Review storage not implemented")
+async def submit_review(self, tenant_id: uuid.UUID, booking_id: uuid.UUID, rating: int, feedback: str | None) -> dict:
+    appt = await self.get_booking(tenant_id, booking_id)
+    if appt.status != "completed":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot review a booking that has not been completed")
+
+    history = await self.session.execute(
+        select(AppointmentHistory).where(
+            AppointmentHistory.appointment_id == booking_id,
+            AppointmentHistory.tenant_id == tenant_id,
+        )
+    )
+    history_entry = history.scalar_one_or_none()
+    if history_entry is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Appointment history not found")
+
+    history_entry.rating = rating
+    history_entry.feedback = feedback
+    await self.session.commit()
+
+    return {"success": True, "message": "Review submitted successfully"}
 
     async def _validate_service_staff(self, tenant_id: uuid.UUID, service_id: uuid.UUID, staff_id: uuid.UUID) -> tuple[Service, Staff]:
         service = (await self.session.execute(select(Service).where(Service.id == service_id, Service.tenant_id == tenant_id, Service.is_published.is_(True), Service.is_active.is_(True)))).scalar_one_or_none()

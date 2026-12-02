@@ -83,6 +83,7 @@ class PaystackService:
         currency: str | None = None,
         channels: list[str] | None = None,
         metadata: dict[str, Any] | None = None,
+        plan: str | None = None,
     ) -> dict[str, Any]:
         if not email:
             raise ValueError("email is required")
@@ -105,6 +106,8 @@ class PaystackService:
             body["channels"] = channels
         if metadata:
             body["metadata"] = json.dumps(metadata)
+        if plan:
+            body["plan"] = plan
         return await self._request("POST", "/transaction/initialize", json_body=body)
 
     async def verify_transaction(self, reference: str) -> dict[str, Any]:
@@ -278,3 +281,28 @@ class PaystackService:
         if start_date:
             body["start_date"] = start_date
         return await self._request("POST", "/subscription", json_body=body)
+
+    async def disable_subscription(
+        self,
+        *,
+        code: str,
+        token: str | None = None,
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {"code": code}
+        if token:
+            body["token"] = token
+        return await self._request("POST", "/subscription/disable", json_body=body)
+
+    async def update_subscription(
+        self,
+        *,
+        code: str,
+        plan: str | None = None,
+        email_token: str | None = None,
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {"code": code}
+        if plan:
+            body["plan"] = plan
+        if email_token:
+            body["email_token"] = email_token
+        return await self._request("PUT", "/subscription", json_body=body)

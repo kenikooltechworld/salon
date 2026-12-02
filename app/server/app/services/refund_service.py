@@ -75,6 +75,45 @@ class RefundService:
 
         logger.info(f"Processing refund for payment {payment_id}: amount={amount}, reason={reason}")
 
+        gateway = (payment.gateway or "").lower()
+
+        if gateway != "paystack":
+            logger.warning(
+                "Payment %s uses gateway '%s' (reference=%s); skipping Paystack refund API call. "
+                "Marking refund as manual/success.",
+                payment_id,
+                gateway or "unknown",
+                payment.reference,
+            )
+            refund = Refund(
+                tenant_id=payment.tenant_id,
+                payment_id=payment_id,
+                amount=amount,
+                reason=reason,
+                status="success",
+                paystack_reference=f"manual-refund-{payment.reference}",
+                metadata_={
+                    "gateway": gateway or "unknown",
+                    "manual_refund": True,
+                    "note": "Non-Paystack payment; refund recorded manually without gateway API call.",
+                },
+            )
+            self.session.add(refund)
+            await self.session.flush()
+
+            logger.info(f"Manual refund {refund.id} recorded with status success")
+
+            return {
+                "refund_id": str(refund.id),
+                "payment_id": str(payment.id),
+                "amount": refund.amount,
+                "reason": refund.reason,
+                "status": refund.status,
+                "reference": refund.paystack_reference,
+                "created_at": refund.created_at,
+                "updated_at": refund.updated_at,
+            }
+
         try:
             paystack_response = await self.paystack.create_refund(
                 transaction=payment.reference,

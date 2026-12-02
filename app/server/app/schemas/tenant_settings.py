@@ -97,6 +97,7 @@ class TenantSettingsSchema(BaseModel):
     salon_name: str = Field(min_length=1, max_length=255)
     email: str = Field(default="", max_length=255)
     phone: str = Field(default="", max_length=20)
+    country_code: str = Field(default="NG", max_length=3)
     address: str = Field(default="", max_length=500)
     tax_rate: float = Field(default=0.0, ge=0, le=100)
     currency: str = Field(default="NGN", max_length=8)
@@ -122,3 +123,17 @@ class TenantSettingsSchema(BaseModel):
             raise ValueError("Color must be #RRGGBB")
         int(value[1:], 16)
         return value.upper()
+
+
+class BillingSubscribeRequest(BaseModel):
+    pricing_plan_id: str = Field(min_length=1, max_length=64)
+    billing_cycle: Literal["monthly", "yearly"] = "monthly"
+
+
+class BillingCancelRequest(BaseModel):
+    immediate: bool = False
+
+
+class BillingChangeCycleRequest(BaseModel):
+    billing_cycle: Literal["monthly", "yearly"]
+    pricing_plan_id: Optional[str] = Field(default=None, max_length=64)

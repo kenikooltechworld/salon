@@ -24,6 +24,7 @@ export interface TenantSettingsData {
   salon_name: string;
   email: string;
   phone: string;
+  country_code?: string;
   address: string;
   tax_rate: number;
   currency: string;
@@ -128,6 +129,27 @@ export interface PaystackSubaccountResponse {
   settlement_bank_code?: string | null;
   settlement_bank_name?: string | null;
   message?: string;
+}
+
+export interface BillingPlan {
+  id: string;
+  name: string;
+  tier_level: number;
+  description?: string | null;
+  monthly_price: number;
+  yearly_price: number;
+  currency: string;
+  features: string[];
+  trial_days: number;
+  is_trial_plan: boolean;
+  is_featured: boolean;
+  paystack_plan_code?: string | null;
+}
+
+export interface BillingPlansResponse {
+  data: {
+    plans: BillingPlan[];
+  };
 }
 
 export interface PaystackSubaccountRegisterPayload {

@@ -39,6 +39,7 @@ class Subscription(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     paystack_subscription_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     paystack_plan_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    email_token: Mapped[str | None] = mapped_column(String(128), nullable=True)
     last_payment_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_payment_amount: Mapped[float | None] = mapped_column(Float, nullable=True)
     failed_payment_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

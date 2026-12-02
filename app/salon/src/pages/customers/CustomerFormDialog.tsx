@@ -9,12 +9,13 @@ import { Naira } from "@/components/ui/naira";
 import { useCreateCustomer, useUpdateCustomer, type Customer } from "@/features/customers";
 import { useServices } from "@/features/services";
 import { getStaffDisplayName, useStaff } from "@/features/staff";
+import { COUNTRIES, validatePhone } from "@/lib/constants/countries";
 
 type FormState = {
-  first_name: string; last_name: string; email: string; phone: string; address: string; date_of_birth: string; profile_image_url: string;
+  first_name: string; last_name: string; email: string; phone: string; country_code: string; address: string; date_of_birth: string; profile_image_url: string;
   preferred_staff_id: string; communication_preference: "email" | "sms" | "phone" | "none"; status: "active" | "inactive"; preferred_services: string[];
 };
-const empty: FormState = { first_name: "", last_name: "", email: "", phone: "", address: "", date_of_birth: "", profile_image_url: "", preferred_staff_id: "", communication_preference: "email", status: "active", preferred_services: [] };
+const empty: FormState = { first_name: "", last_name: "", email: "", phone: "", country_code: "NG", address: "", date_of_birth: "", profile_image_url: "", preferred_staff_id: "", communication_preference: "email", status: "active", preferred_services: [] };
 
 function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
   return <Stack gap="1"><Text fontSize="sm" fontWeight="medium">{label}</Text>{children}{error && <Text fontSize="xs" color="red.500">{error}</Text>}</Stack>;
@@ -37,7 +38,7 @@ export function CustomerFormDialog({ open, onOpenChange, customer, onSuccess }: 
     setErrors({});
     upload.clearPreview();
     setForm(customer ? {
-      first_name: customer.first_name || "", last_name: customer.last_name || "", email: customer.email || "", phone: customer.phone || "",
+      first_name: customer.first_name || "", last_name: customer.last_name || "", email: customer.email || "", phone: customer.phone || "", country_code: customer.country_code || "NG",
       address: customer.address || "", date_of_birth: customer.date_of_birth || "", profile_image_url: customer.profile_image_url || "",
       preferred_staff_id: customer.preferred_staff_id || "",
       communication_preference: customer.communication_preference || "email", status: customer.status || "active",
@@ -53,6 +54,7 @@ export function CustomerFormDialog({ open, onOpenChange, customer, onSuccess }: 
     if (!form.email.trim()) e.email = "Email is required";
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = "Invalid email format";
     if (!form.phone.trim()) e.phone = "Phone is required";
+    else { const vp = validatePhone(form.phone, form.country_code ?? "NG"); if (!vp.valid && vp.error) e.phone = vp.error; }
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -101,6 +103,7 @@ export function CustomerFormDialog({ open, onOpenChange, customer, onSuccess }: 
               <Field label="Last Name *" error={errors.last_name}><Input value={form.last_name} onChange={(e) => setForm({ ...form, last_name: e.target.value })} disabled={loading} /></Field>
               <Field label="Email *" error={errors.email}><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} disabled={loading} /></Field>
               <Field label="Phone *" error={errors.phone}><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} disabled={loading} /></Field>
+              <Field label="Country"><NativeSelect.Root disabled={loading}><NativeSelect.Field value={form.country_code} onChange={(e) => setForm({ ...form, country_code: e.target.value })}>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name} ({c.dial_code})</option>)}</NativeSelect.Field><NativeSelect.Indicator /></NativeSelect.Root></Field>
               <Field label="Date of Birth"><Input type="date" value={form.date_of_birth} onChange={(e) => setForm({ ...form, date_of_birth: e.target.value })} disabled={loading} /></Field>
               <Field label="Preferred Staff" error={staffQ.isError ? "Unable to load staff. Please retry." : undefined}>
                 <Box borderWidth="1px" rounded="md" p="2" maxH="180px" overflowY="auto">

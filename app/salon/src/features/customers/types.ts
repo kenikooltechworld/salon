@@ -18,6 +18,7 @@ export interface Customer {
   phone_verified?: boolean;
   has_portal_access?: boolean;
   notification_preferences?: Record<string, unknown> | null;
+  country_code?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -42,6 +43,7 @@ export interface CustomerPayload {
   communication_preference: "email" | "sms" | "phone" | "none";
   status: "active" | "inactive";
   notification_preferences?: Record<string, unknown> | null;
+  country_code?: string | null;
 }
 
 export interface CustomerPreference {

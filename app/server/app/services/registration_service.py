@@ -77,6 +77,7 @@ class RegistrationService:
 
         referral_code = (data.get("referral_code") or None)
         referral_tenant_id = None
+        country_code = (data.get("country_code") or "NG").strip().upper()
         if referral_code:
             ref = await self.session.execute(
                 select(Tenant.id).where(Tenant.subdomain == str(referral_code).strip().lower())
@@ -100,6 +101,7 @@ class RegistrationService:
                 expires_at=expires,
                 attempt_count=0,
                 locked_until=None,
+                country_code=country_code,
             )
             self.session.add(temp)
         else:
@@ -119,6 +121,7 @@ class RegistrationService:
             temp.expires_at = expires
             temp.attempt_count = 0
             temp.locked_until = None
+            temp.country_code = country_code
 
         await self.session.commit()
         await self.session.refresh(temp)
@@ -166,6 +169,9 @@ class RegistrationService:
         first, last = _split_name(temp.owner_name)
         now = datetime.now(timezone.utc)
         trial_end = now + timedelta(days=30)
+        from app.lib.constants import get_country_by_code
+
+        country = get_country_by_code(temp.country_code or "NG")
         tenant = Tenant(
             name=temp.salon_name,
             subdomain=temp.subdomain,
@@ -181,6 +187,8 @@ class RegistrationService:
                 "trial_end_date": trial_end.isoformat(),
                 "owner_phone": temp.phone,
                 "owner_email": temp.email,
+                "country_code": country.code if country else "NG",
+                "currency": country.currency_code if country else "NGN",
                 "referral_code": temp.referral_code,
                 "referral_tenant_id": str(temp.referral_tenant_id) if temp.referral_tenant_id else None,
             },

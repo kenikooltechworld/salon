@@ -30,3 +30,4 @@ class Staff(UUIDPrimaryKeyMixin, TenantMixin, TimestampMixin, Base):
     service_ids: Mapped[list[str] | None] = mapped_column(ARRAY(String(64)), nullable=True, default=list)
     rating: Mapped[Decimal | None] = mapped_column(Numeric(3, 2), nullable=True)
     review_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    country_code: Mapped[str | None] = mapped_column(String(3), nullable=True)

@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import re
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, ValidationInfo, field_validator
+
+from app.lib.constants import PHONE_REGEX_GLOBAL, get_country_by_code
 
 
 def validate_strong_password(value: str) -> str:
@@ -20,10 +22,19 @@ def validate_strong_password(value: str) -> str:
     return value
 
 
-def validate_phone(value: str) -> str:
+def validate_phone(value: str, country_code: str | None = None) -> str:
     cleaned = re.sub(r"[\s\-()]", "", value.strip())
-    if not re.fullmatch(r"\+?[0-9]{7,20}", cleaned):
-        raise ValueError("Phone must be a valid number (7-20 digits, optional +)")
+    if not cleaned:
+        raise ValueError("Phone number is required")
+
+    country = get_country_by_code(country_code) if country_code else None
+    regex = re.compile(country.phone_regex) if country else re.compile(PHONE_REGEX_GLOBAL)
+
+    if not regex.fullmatch(cleaned):
+        expected_digits = f"7-15 digits" if country else "7-20 digits"
+        expected = f"{country.dial_code}" if country else "optional +"
+        raise ValueError(f"Phone must be {expected} followed by {expected_digits}")
+
     return cleaned
 
 
@@ -31,6 +42,7 @@ class RegisterRequest(BaseModel):
     salon_name: str = Field(min_length=3, max_length=255)
     owner_name: str = Field(min_length=2, max_length=255)
     email: EmailStr
+    country_code: str = Field(default="NG", max_length=3)
     phone: str = Field(min_length=7, max_length=20)
     password: str = Field(min_length=8, max_length=128)
     address: str = Field(min_length=5, max_length=500)
@@ -47,8 +59,19 @@ class RegisterRequest(BaseModel):
 
     @field_validator("phone")
     @classmethod
-    def _phone(cls, v: str) -> str:
-        return validate_phone(v)
+    def _phone(cls, v: str, info: ValidationInfo) -> str:
+        country_code = info.data.get("country_code", "NG") if info.data else "NG"
+        return validate_phone(v, country_code)
+
+    @field_validator("country_code")
+    @classmethod
+    def _country_code(cls, v: str) -> str:
+        v = (v or "NG").strip().upper()
+        from app.lib.constants import get_country_by_code, SUPPORTED_COUNTRIES
+
+        if v not in SUPPORTED_COUNTRIES:
+            raise ValueError("Unsupported country code")
+        return v
 
     @field_validator("password")
     @classmethod

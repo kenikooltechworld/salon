@@ -27,6 +27,7 @@ class StaffCreate(BaseModel):
     profile_image_url: Optional[str] = Field(default=None, max_length=500)
     status: str = Field(default="active", max_length=16)
     is_available_for_public_booking: bool = False
+    country_code: str | None = Field(default=None, max_length=3)
 
 
 class StaffUpdate(BaseModel):
@@ -46,6 +47,7 @@ class StaffUpdate(BaseModel):
     profile_image_url: Optional[str] = Field(default=None, max_length=500)
     status: Optional[str] = Field(default=None, max_length=16)
     is_available_for_public_booking: Optional[bool] = None
+    country_code: Optional[str] = Field(default=None, max_length=3)
 
 
 class StaffRead(BaseModel):
@@ -70,6 +72,7 @@ class StaffRead(BaseModel):
     is_available_for_public_booking: bool
     rating: Optional[Decimal] = None
     review_count: int
+    country_code: str | None = None
     createdAt: datetime
     updatedAt: datetime
 

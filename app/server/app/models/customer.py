@@ -38,3 +38,4 @@ class Customer(UUIDPrimaryKeyMixin, TenantMixin, TimestampMixin, Base):
     preferred_payment_method: Mapped[str | None] = mapped_column(String(50), nullable=True)
     saved_payment_methods: Mapped[list | None] = mapped_column(JSONB, nullable=True, default=list)
     notification_preferences: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    country_code: Mapped[str | None] = mapped_column(String(3), nullable=True)

@@ -14,6 +14,7 @@ import {
   useUpdateTenantSettings,
   type TenantSettingsData,
 } from "@/features/settings";
+import { COUNTRIES } from "@/lib/constants/countries";
 
 export default function GeneralSettings() {
   const navigate = useNavigate();
@@ -63,18 +64,19 @@ export default function GeneralSettings() {
           <Box><Text fontSize="sm" mb="1">Salon Name</Text><Input value={settings.salon_name} onChange={(e)=>setSettings({...settings,salon_name:e.target.value})} /></Box>
           <Box><Text fontSize="sm" mb="1">Email</Text><Input type="email" value={settings.email} onChange={(e)=>setSettings({...settings,email:e.target.value})} /></Box>
           <Box><Text fontSize="sm" mb="1">Phone</Text><Input value={settings.phone} onChange={(e)=>setSettings({...settings,phone:e.target.value})} /></Box>
+          <Box><Text fontSize="sm" mb="1">Country</Text><NativeSelect.Root><NativeSelect.Field value={settings.country_code || "NG"} onChange={(e)=>{ const c = COUNTRIES.find((x)=>x.code===e.target.value); setSettings({...settings, country_code: e.target.value, ...(c ? { currency: c.currency_code } : {})}); }}>{COUNTRIES.map((c)=><option key={c.code} value={c.code}>{c.name} ({c.dial_code})</option>)}</NativeSelect.Field><NativeSelect.Indicator /></NativeSelect.Root></Box>
           <Box><Text fontSize="sm" mb="1">Address</Text><Input value={settings.address} onChange={(e)=>setSettings({...settings,address:e.target.value})} /></Box>
         </Grid>
       </Stack></Card.Body></Card.Root>
 
       <Card.Root><Card.Body><Stack gap="4"><Heading size="md">Business Hours</Heading>
-        {SETTINGS_DAYS.map((day) => { const h=settings.business_hours[day] || {open_time:"09:00",close_time:"18:00",is_closed:false}; return (
+        {SETTINGS_DAYS.map((day) => { const h=settings.business_hours[day] || {open_time:"09:00",close_time:"18:00",is_closed:false}; const patchDay = (patch: Partial<typeof h>) => setSettings((prev) => ({ ...prev, business_hours: { ...prev.business_hours, [day]: { ...(prev.business_hours[day] || h), ...patch } } })); return (
           <Grid key={day} templateColumns={{base:"1fr", md:"120px 120px 1fr 40px 1fr"}} gap="3" alignItems="center">
             <Text textTransform="capitalize" fontWeight="medium">{day}</Text>
-            <Switch.Root checked={!h.is_closed} onCheckedChange={(e)=>setSettings({...settings,business_hours:{...settings.business_hours,[day]:{...h,is_closed:!e.checked}}})}><Switch.HiddenInput /><Switch.Control><Switch.Thumb /></Switch.Control></Switch.Root>
-            <Input type="time" value={h.open_time} disabled={h.is_closed} onChange={(e)=>setSettings({...settings,business_hours:{...settings.business_hours,[day]:{...h,open_time:e.target.value}}})} />
+            <Switch.Root checked={!h.is_closed} onCheckedChange={(e)=>patchDay({is_closed:!e.checked})}><Switch.HiddenInput /><Switch.Control><Switch.Thumb /></Switch.Control></Switch.Root>
+            <Input type="time" value={h.open_time} disabled={h.is_closed} onChange={(e)=>patchDay({open_time:e.target.value})} />
             <Text textAlign="center">to</Text>
-            <Input type="time" value={h.close_time} disabled={h.is_closed} onChange={(e)=>setSettings({...settings,business_hours:{...settings.business_hours,[day]:{...h,close_time:e.target.value}}})} />
+            <Input type="time" value={h.close_time} disabled={h.is_closed} onChange={(e)=>patchDay({close_time:e.target.value})} />
           </Grid>
         ); })}
       </Stack></Card.Body></Card.Root>
@@ -82,7 +84,7 @@ export default function GeneralSettings() {
       <Card.Root><Card.Body><Stack gap="4"><Heading size="md">Business Configuration</Heading>
         <Grid templateColumns={{ base:"1fr", md:"repeat(2,1fr)" }} gap="4">
           <Box><Text fontSize="sm" mb="1">Tax Rate (%)</Text><Input type="number" min={0} max={100} step={0.1} value={settings.tax_rate} onChange={(e)=>setSettings({...settings,tax_rate:Number(e.target.value)})} /></Box>
-          <Box><Text fontSize="sm" mb="1">Currency</Text><NativeSelect.Root><NativeSelect.Field value={settings.currency} onChange={(e)=>setSettings({...settings,currency:e.target.value})}>{["NGN","USD","EUR","GBP","ZAR","KES","GHS"].map(c=><option key={c} value={c}>{c}</option>)}</NativeSelect.Field><NativeSelect.Indicator /></NativeSelect.Root></Box>
+          <Box><Text fontSize="sm" mb="1">Currency</Text><NativeSelect.Root><NativeSelect.Field value={settings.currency} onChange={(e)=>setSettings({...settings,currency:e.target.value})}>{COUNTRIES.map((c)=><option key={c.code} value={c.currency_code}>{c.currency_code} ({c.name})</option>)}</NativeSelect.Field><NativeSelect.Indicator /></NativeSelect.Root></Box>
           <Box><Text fontSize="sm" mb="1">Timezone</Text><NativeSelect.Root><NativeSelect.Field value={settings.timezone} onChange={(e)=>setSettings({...settings,timezone:e.target.value})}>{["Africa/Lagos","Africa/Johannesburg","Africa/Cairo","Africa/Nairobi","Africa/Accra","UTC","Europe/London","America/New_York"].map(t=><option key={t} value={t}>{t}</option>)}</NativeSelect.Field><NativeSelect.Indicator /></NativeSelect.Root></Box>
           <Box><Text fontSize="sm" mb="1">Language</Text><NativeSelect.Root><NativeSelect.Field value={settings.language} onChange={(e)=>setSettings({...settings,language:e.target.value})}>{[["en","English"],["fr","French"],["es","Spanish"],["pt","Portuguese"],["yo","Yoruba"],["ha","Hausa"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</NativeSelect.Field><NativeSelect.Indicator /></NativeSelect.Root></Box>
         </Grid>

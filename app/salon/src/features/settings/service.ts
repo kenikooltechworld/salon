@@ -6,6 +6,7 @@ export const DEFAULT_TENANT_SETTINGS: TenantSettingsData = {
   salon_name: "My Salon",
   email: "",
   phone: "",
+  country_code: "NG",
   address: "",
   tax_rate: 0,
   currency: "NGN",

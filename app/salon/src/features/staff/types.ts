@@ -6,6 +6,7 @@
   lastName: string;
   email: string;
   phone?: string | null;
+  country_code?: string | null;
   role_ids?: string[];
   service_ids?: string[];
   specialties: string[];
@@ -37,6 +38,7 @@ export interface StaffPayload {
   lastName: string;
   email: string;
   phone?: string | null;
+  country_code?: string | null;
   role_ids?: string[];
   service_ids?: string[];
   specialties?: string[];

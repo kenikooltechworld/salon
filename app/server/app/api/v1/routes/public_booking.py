@@ -9,6 +9,12 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
+from app.lib.constants import (
+    PUBLIC_BOOKING_CREATE_LIMIT,
+    PUBLIC_BOOKING_CREATE_WINDOW,
+    PUBLIC_REQUEST_LIMIT,
+    PUBLIC_REQUEST_WINDOW,
+)
 from app.lib.rate_limit import enforce_rate_limit
 from app.lib.tenant_context import resolve_tenant_from_request
 from app.schemas.public_booking import (
@@ -20,6 +26,7 @@ from app.schemas.public_booking import (
     PublicStaffRead,
     ReviewCreate,
     ReviewRead,
+    SalonInfoResponse,
     StatisticsRead,
     TestimonialRead,
 )
@@ -29,12 +36,27 @@ router = APIRouter(prefix="/public", tags=["public-booking"])
 
 
 async def _ctx(request: Request, session: AsyncSession):
-    enforce_rate_limit(request, "public:request", limit=100, window_seconds=60)
+    enforce_rate_limit(request, "public:request", limit=PUBLIC_REQUEST_LIMIT, window_seconds=PUBLIC_REQUEST_WINDOW)
     ctx = await resolve_tenant_from_request(request, session)
     if ctx is None:
         from fastapi import HTTPException, status
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Salon not found")
     return ctx
+
+
+@router.get("/salon-info", response_model=SalonInfoResponse)
+async def public_salon_info(request: Request, session: AsyncSession = Depends(get_db)):
+    ctx = await _ctx(request, session)
+    tenant = ctx.tenant
+    return SalonInfoResponse(
+        id=str(tenant.id),
+        name=tenant.name,
+        description=tenant.description,
+        email=tenant.email,
+        logo_url=tenant.logo_url,
+        primary_color=tenant.primary_color,
+        secondary_color=tenant.secondary_color,
+    )
 
 
 @router.get("/staff", response_model=list[PublicStaffRead])
@@ -60,7 +82,7 @@ async def public_availability(
 @router.post("/bookings", response_model=PublicBookingRead)
 async def create_public_booking(request: Request, data: PublicBookingCreate, session: AsyncSession = Depends(get_db)):
     ctx = await _ctx(request, session)
-    enforce_rate_limit(request, "public:booking:create", limit=10, window_seconds=60, identifier=f"{ctx.tenant.id}:{request.client.host if request.client else 'unknown'}")
+    enforce_rate_limit(request, "public:booking:create", limit=PUBLIC_BOOKING_CREATE_LIMIT, window_seconds=PUBLIC_BOOKING_CREATE_WINDOW, identifier=f"{ctx.tenant.id}:{request.client.host if request.client else 'unknown'}")
     svc = PublicBookingService(session)
     appt = await svc.create_booking(
         ctx.tenant.id,
@@ -116,9 +138,6 @@ def _booking_read(appt) -> PublicBookingRead:
     addon_ids: list[uuid.UUID] = []
     addon_names: list[str] = []
     addon_prices: list[float] = []
-    for aid in notes_meta.get("addon_ids") or []:
-        addon_ids.append(uuid.UUID(str(aid)))
-        # resolve names/prices
     for i, aid in enumerate(notes_meta.get("addon_ids") or []):
         addon_ids.append(uuid.UUID(str(aid)))
         addon_names.append(str(notes_meta.get("addon_names", [""])[i]) if isinstance(notes_meta.get("addon_names"), list) and len(notes_meta.get("addon_names")) > i else "")

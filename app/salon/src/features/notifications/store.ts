@@ -20,6 +20,18 @@ export interface NotificationFilters {
   category: NotificationCategory;
 }
 
+export type NotificationChannel = "email" | "sms" | "push" | "in_app";
+
+export interface NotificationPreference {
+  notification_type: string;
+  channel: NotificationChannel;
+  enabled: boolean;
+}
+
+export interface NotificationPreferencesResponse {
+  preferences: NotificationPreference[];
+}
+
 interface NotificationState {
   items: NotificationItem[];
   unreadCount: number;

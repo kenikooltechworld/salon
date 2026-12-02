@@ -142,6 +142,7 @@ class StaffService:
                 tenant_id=tenant_id, email=data.email, password_hash=hash_password(temp_password),
                 first_name=data.firstName, last_name=data.lastName, phone=data.phone,
                 role=role, status="active", password_change_required=True,
+                country_code=data.country_code,
             )
             self.session.add(user)
             await self.session.flush()
@@ -164,6 +165,7 @@ class StaffService:
             status=data.status,
             is_available_for_public_booking=data.is_available_for_public_booking,
             service_ids=[str(x) for x in (data.service_ids or [])],
+            country_code=data.country_code,
         )
         self.session.add(staff)
         await self.session.flush()
@@ -200,7 +202,9 @@ class StaffService:
         if staff is None:
             return None
         payload = data.model_dump(exclude_unset=True)
-        user_fields = {k: payload.pop(k) for k in ["firstName", "lastName", "email", "phone", "role_ids"] if k in payload}
+        user_fields = {k: payload.pop(k) for k in ["firstName", "lastName", "email", "phone", "country_code"] if k in payload}
+        if "role_ids" in payload:
+            user_fields["role_ids"] = payload.pop("role_ids")
         for field, value in payload.items():
             if field == "service_ids" and value is not None:
                 value = [str(x) for x in value]
@@ -220,6 +224,8 @@ class StaffService:
                     user.email = user_fields["email"]
                 if "phone" in user_fields:
                     user.phone = user_fields["phone"]
+                if "country_code" in user_fields:
+                    user.country_code = user_fields["country_code"]
                 if "role_ids" in user_fields and user_fields["role_ids"] is not None:
                     role_ids = user_fields["role_ids"]
                     if role_ids:

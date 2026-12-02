@@ -7,6 +7,7 @@ import { apiClient } from "@/lib/api";
 import { useImageUpload } from "@/hooks/useImageUpload";
 import { useServices } from "@/features/services";
 import { formatNaira } from "@/components/ui/naira";
+import { COUNTRIES, validatePhone } from "@/lib/constants/countries";
 import { useCreateStaff, useUpdateStaff, type Staff, type StaffPayload } from "@/features/staff";
 import { ImageLightbox } from "@/components/services/ImageLightbox";
 
@@ -29,23 +30,23 @@ export function StaffFormDialog({ open, onOpenChange, initial }: { open: boolean
   const [certInput, setCertInput] = useState("");
   const [servicesOpen, setServicesOpen] = useState(false);
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
-  const [form, setForm] = useState<StaffPayload>({ firstName: "", lastName: "", email: "", phone: "", role_ids: [], service_ids: [], specialties: [], certifications: [], certification_files: [], payment_type: "hourly", payment_rate: 0, hire_date: "", bio: "", profile_image_url: "", status: "active", is_available_for_public_booking: false });
+  const [form, setForm] = useState<StaffPayload>({ firstName: "", lastName: "", email: "", phone: "", country_code: "NG", role_ids: [], service_ids: [], specialties: [], certifications: [], certification_files: [], payment_type: "hourly", payment_rate: 0, hire_date: "", bio: "", profile_image_url: "", status: "active", is_available_for_public_booking: false });
 
   useEffect(() => {
     if (!open) return;
     setErrors({}); setSpecialtyInput(""); setCertInput(""); setServicesOpen(false); upload.clearPreview();
     setForm(initial ? {
-      firstName: initial.firstName || "", lastName: initial.lastName || "", email: initial.email || "", phone: initial.phone || "",
+      firstName: initial.firstName || "", lastName: initial.lastName || "", email: initial.email || "", phone: initial.phone || "", country_code: initial.country_code || "NG",
       role_ids: initial.role_ids || [], service_ids: initial.service_ids || [], specialties: initial.specialties || [],
       certifications: initial.certifications || [], certification_files: initial.certification_files || [],
       payment_type: initial.payment_type || "hourly", payment_rate: Number(initial.payment_rate || 0),
       hire_date: initial.hire_date || "", bio: initial.bio || "", profile_image_url: initial.profile_image_url || "",
       status: initial.status || "active", is_available_for_public_booking: !!initial.is_available_for_public_booking,
-    } : { firstName: "", lastName: "", email: "", phone: "", role_ids: [], service_ids: [], specialties: [], certifications: [], certification_files: [], payment_type: "hourly", payment_rate: 0, hire_date: "", bio: "", profile_image_url: "", status: "active", is_available_for_public_booking: false });
+    } : { firstName: "", lastName: "", email: "", phone: "", country_code: "NG", role_ids: [], service_ids: [], specialties: [], certifications: [], certification_files: [], payment_type: "hourly", payment_rate: 0, hire_date: "", bio: "", profile_image_url: "", status: "active", is_available_for_public_booking: false });
     if (initial?.profile_image_url) upload.setPreview(initial.profile_image_url);
   }, [open, initial?.id]);
 
-  const validate = () => { const e: Record<string, string> = {}; if (!form.firstName.trim()) e.firstName = "First name is required"; if (!form.lastName.trim()) e.lastName = "Last name is required"; if (!form.email.trim()) e.email = "Email is required"; setErrors(e); return Object.keys(e).length === 0; };
+  const validate = () => { const e: Record<string, string> = {}; if (!form.firstName.trim()) e.firstName = "First name is required"; if (!form.lastName.trim()) e.lastName = "Last name is required"; if (!form.email.trim()) e.email = "Email is required"; if (form.phone) { const vp = validatePhone(form.phone, form.country_code ?? "NG"); if (!vp.valid && vp.error) e.phone = vp.error; } setErrors(e); return Object.keys(e).length === 0; };
   const set = (k: keyof StaffPayload, v: any) => setForm((f) => ({ ...f, [k]: v }));
   const toggle = (k: "role_ids" | "service_ids", id: string) => setForm((f) => ({ ...f, [k]: (f[k] || []).includes(id) ? (f[k] || []).filter((x) => x !== id) : [...(f[k] || []), id] }));
   const addTag = (k: "specialties" | "certifications", v: string, clear: () => void) => { const t = v.trim(); if (!t) return; setForm((f) => ({ ...f, [k]: (f[k] || []).includes(t) ? f[k] : [...(f[k] || []), t] })); clear(); };
@@ -75,7 +76,8 @@ export function StaffFormDialog({ open, onOpenChange, initial }: { open: boolean
           <Field label="First Name *" error={errors.firstName}><Input value={form.firstName} onChange={(e) => set("firstName", e.target.value)} /></Field>
           <Field label="Last Name *" error={errors.lastName}><Input value={form.lastName} onChange={(e) => set("lastName", e.target.value)} /></Field>
           <Field label="Email *" error={errors.email}><Input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} /></Field>
-          <Field label="Phone"><Input value={form.phone || ""} onChange={(e) => set("phone", e.target.value)} /></Field>
+          <Field label="Phone" error={errors.phone}><Input value={form.phone || ""} onChange={(e) => set("phone", e.target.value)} /></Field>
+          <Field label="Country"><NativeSelect.Root><NativeSelect.Field value={form.country_code || "NG"} onChange={(e) => set("country_code", e.target.value)}>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name} ({c.dial_code})</option>)}</NativeSelect.Field><NativeSelect.Indicator /></NativeSelect.Root></Field>
           <Field label="Payment Type"><NativeSelect.Root><NativeSelect.Field value={form.payment_type} onChange={(e) => set("payment_type", e.target.value as any)}><option value="hourly">Hourly</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="commission">Commission</option></NativeSelect.Field><NativeSelect.Indicator /></NativeSelect.Root></Field>
           <Field label={form.payment_type === "commission" ? "Commission Rate (%)" : "Payment Rate"}><Input type="number" min={0} step="0.01" value={String(form.payment_rate)} onChange={(e) => set("payment_rate", e.target.value)} /></Field>
           <Field label="Hire Date"><Input type="date" value={form.hire_date || ""} onChange={(e) => set("hire_date", e.target.value)} /></Field>

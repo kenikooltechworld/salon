@@ -96,6 +96,18 @@ async def handle_paystack_webhook(request: Request):
             await _handle_charge_cancelled(payment, extracted, session)
         elif event == "refund.success":
             await _handle_refund_success(extracted, session)
+        elif event == "subscription.create":
+            await _handle_subscription_create(extracted, session)
+        elif event == "invoice.create":
+            await _handle_invoice_create(extracted, session)
+        elif event == "invoice.payment_failed":
+            await _handle_invoice_payment_failed(extracted, session)
+        elif event == "invoice.update":
+            await _handle_invoice_update(extracted, session)
+        elif event == "subscription.not_renew":
+            await _handle_subscription_not_renew(extracted, session)
+        elif event == "subscription.disable":
+            await _handle_subscription_disable(extracted, session)
         else:
             logger.info(f"Unhandled webhook event: {event}")
 
@@ -246,3 +258,219 @@ async def _handle_refund_success(
     }
     await session.commit()
     logger.info(f"Payment {payment.id} updated with refund information")
+
+
+# ── Subscription event handlers ──────────────────────────────────────────
+
+async def _handle_subscription_create(extracted: dict[str, Any], session) -> None:
+    """Handle subscription.create — create/update local subscription record."""
+    logger.info("Processing subscription.create webhook")
+    data = extracted
+    subscription_code = data.get("subscription_code") or data.get("data", {}).get("subscription_code")
+    customer_email = data.get("customer_email") or data.get("data", {}).get("customer", {}).get("email")
+    plan_code = data.get("plan_code") or data.get("data", {}).get("plan", {}).get("plan_code")
+    next_payment_date = data.get("next_payment_date") or data.get("data", {}).get("next_payment_date")
+    email_token = data.get("email_token") or data.get("data", {}).get("email_token")
+
+    if not subscription_code or not customer_email:
+        logger.warning("subscription.create missing required fields")
+        return
+
+    from app.models.subscription import Subscription
+    from app.models.tenant import Tenant
+    from app.models.pricing_plan import PricingPlan
+    from sqlalchemy import select
+    from datetime import datetime
+
+    # Find tenant by owner email or subdomain
+    tenant = (
+        await session.execute(select(Tenant).where(Tenant.email == customer_email))
+    ).scalar_one_or_none()
+    if not tenant:
+        logger.warning(f"No tenant found for subscription email: {customer_email}")
+        return
+
+    # Find pricing plan by paystack_plan_code
+    plan = (
+        await session.execute(select(PricingPlan).where(PricingPlan.paystack_plan_code == plan_code))
+    ).scalar_one_or_none()
+    if not plan:
+        logger.warning(f"No pricing plan found for paystack plan_code: {plan_code}")
+        return
+
+    # Check if subscription already exists
+    existing_sub = (
+        await session.execute(select(Subscription).where(Subscription.paystack_subscription_id == subscription_code))
+    ).scalar_one_or_none()
+
+    if existing_sub:
+        logger.info(f"Subscription {subscription_code} already exists, updating")
+        existing_sub.status = "active"
+        existing_sub.subscription_status = "active"
+        existing_sub.paystack_plan_id = plan_code
+        existing_sub.email_token = email_token
+        existing_sub.next_billing_date = datetime.fromisoformat(next_payment_date.replace("Z", "+00:00")) if next_payment_date else None
+        existing_sub.current_period_end = datetime.fromisoformat(next_payment_date.replace("Z", "+00:00")) if next_payment_date else None
+        await session.commit()
+        return
+
+    # Create new subscription
+    sub = Subscription(
+        tenant_id=tenant.id,
+        pricing_plan_id=plan.id,
+        billing_cycle="monthly" if plan.monthly_price else "yearly",
+        current_period_start=datetime.now(timezone.utc),
+        current_period_end=datetime.fromisoformat(next_payment_date.replace("Z", "+00:00")) if next_payment_date else datetime.now(timezone.utc),
+        next_billing_date=datetime.fromisoformat(next_payment_date.replace("Z", "+00:00")) if next_payment_date else datetime.now(timezone.utc),
+        status="active",
+        subscription_status="active",
+        paystack_subscription_id=subscription_code,
+        paystack_plan_id=plan_code,
+        email_token=email_token,
+        is_trial=False,
+    )
+    session.add(sub)
+    await session.commit()
+    logger.info(f"Created subscription {sub.id} for tenant {tenant.id}")
+
+
+async def _handle_invoice_create(extracted: dict[str, Any], session) -> None:
+    """Handle invoice.create — log upcoming charge."""
+    logger.info("Processing invoice.create webhook")
+    # Could send "upcoming payment" notification to tenant
+    pass
+
+
+async def _handle_invoice_payment_failed(extracted: dict[str, Any], session) -> None:
+    """Handle invoice.payment_failed — mark subscription as past_due, start dunning."""
+    logger.info("Processing invoice.payment_failed webhook")
+    data = extracted.get("data") or extracted
+    subscription_code = data.get("subscription", {}).get("subscription_code")
+
+    if not subscription_code:
+        logger.warning("invoice.payment_failed missing subscription_code")
+        return
+
+    from app.models.subscription import Subscription
+    from sqlalchemy import select
+
+    sub = (
+        await session.execute(select(Subscription).where(Subscription.paystack_subscription_id == subscription_code))
+    ).scalar_one_or_none()
+
+    if not sub:
+        logger.warning(f"Subscription not found for code: {subscription_code}")
+        return
+
+    sub.status = "past_due"
+    sub.subscription_status = "attention"
+    sub.failed_payment_count = (sub.failed_payment_count or 0) + 1
+    await session.commit()
+    logger.info(f"Subscription {sub.id} marked as past_due (failed count: {sub.failed_payment_count})")
+
+
+async def _handle_invoice_update(extracted: dict[str, Any], session) -> None:
+    """Handle invoice.update (success) — extend subscription period."""
+    logger.info("Processing invoice.update webhook")
+    data = extracted.get("data") or extracted
+    subscription_code = data.get("subscription", {}).get("subscription_code")
+    amount = data.get("amount")
+    status_val = data.get("status")
+
+    if not subscription_code or status_val != "success":
+        logger.info(f"invoice.update not a success charge or missing subscription: {status_val}")
+        return
+
+    from app.models.subscription import Subscription
+    from sqlalchemy import select
+    from datetime import datetime, timedelta
+
+    sub = (
+        await session.execute(select(Subscription).where(Subscription.paystack_subscription_id == subscription_code))
+    ).scalar_one_or_none()
+
+    if not sub:
+        logger.warning(f"Subscription not found for code: {subscription_code}")
+        return
+
+    # Extend period by one month (or based on billing cycle)
+    if sub.billing_cycle == "yearly":
+        next_date = sub.current_period_end + timedelta(days=365)
+    else:
+        next_date = sub.current_period_end + timedelta(days=30)
+
+    sub.status = "active"
+    sub.subscription_status = "active"
+    sub.current_period_end = next_date
+    sub.next_billing_date = next_date
+    sub.last_payment_date = datetime.now(timezone.utc)
+    sub.last_payment_amount = (amount or 0) / 100  # kobo to naira
+    sub.failed_payment_count = 0
+    await session.commit()
+    logger.info(f"Subscription {sub.id} renewed, next billing: {next_date}")
+
+
+async def _handle_subscription_not_renew(extracted: dict[str, Any], session) -> None:
+    """Handle subscription.not_renew — customer cancelled before period end."""
+    logger.info("Processing subscription.not_renew webhook")
+    data = extracted.get("data") or extracted
+    subscription_code = data.get("subscription_code")
+
+    if not subscription_code:
+        logger.warning("subscription.not_renew missing subscription_code")
+        return
+
+    from app.models.subscription import Subscription
+    from sqlalchemy import select
+
+    sub = (
+        await session.execute(select(Subscription).where(Subscription.paystack_subscription_id == subscription_code))
+    ).scalar_one_or_none()
+
+    if not sub:
+        logger.warning(f"Subscription not found for code: {subscription_code}")
+        return
+
+    sub.subscription_status = "non_renewing"
+    # Keep access until current_period_end
+    await session.commit()
+    logger.info(f"Subscription {sub.id} set to non_renewing")
+
+
+async def _handle_subscription_disable(extracted: dict[str, Any], session) -> None:
+    """Handle subscription.disable — subscription cancelled/completed."""
+    logger.info("Processing subscription.disable webhook")
+    data = extracted.get("data") or extracted
+    subscription_code = data.get("subscription_code")
+
+    if not subscription_code:
+        logger.warning("subscription.disable missing subscription_code")
+        return
+
+    from app.models.subscription import Subscription
+    from app.models.tenant import Tenant
+    from sqlalchemy import select
+    from datetime import datetime
+
+    sub = (
+        await session.execute(select(Subscription).where(Subscription.paystack_subscription_id == subscription_code))
+    ).scalar_one_or_none()
+
+    if not sub:
+        logger.warning(f"Subscription not found for code: {subscription_code}")
+        return
+
+    sub.status = "cancelled"
+    sub.subscription_status = "cancelled"
+    sub.canceled_at = datetime.now(timezone.utc)
+    await session.commit()
+    logger.info(f"Subscription {sub.id} cancelled")
+
+    # Downgrade tenant to Free tier if period has ended
+    if sub.current_period_end < datetime.now(timezone.utc):
+        tenant = await session.get(Tenant, sub.tenant_id)
+        if tenant:
+            tenant.subscription_tier = "trial"
+            tenant.status = "trial"
+            await session.commit()
+            logger.info(f"Tenant {tenant.id} downgraded to Free tier")

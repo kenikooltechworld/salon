@@ -1,5 +1,17 @@
 ﻿import { apiClient, TIMEOUTS } from "@/lib/api";
-import type { CommissionSettingsData, CommissionSettingsResponse, FinancialSettingsData, FinancialSettingsResponse, MediaUploadResponse, OperationalSettingsData, OperationalSettingsResponse, PaystackSubaccountResponse, SettingsResponse, TenantSettingsData } from "./types";
+import type { 
+  BillingPlansResponse,
+  CommissionSettingsData, 
+  CommissionSettingsResponse, 
+  FinancialSettingsData, 
+  FinancialSettingsResponse, 
+  MediaUploadResponse, 
+  OperationalSettingsData, 
+  OperationalSettingsResponse, 
+  PaystackSubaccountResponse, 
+  SettingsResponse, 
+  TenantSettingsData 
+} from "./types";
 
 export const settingsApi = {
   get: () => apiClient.get<SettingsResponse>("/settings"),
@@ -23,4 +35,5 @@ export const settingsApi = {
     ),
   listPaystackBanks: () =>
     apiClient.get<Array<{ id: number; name: string; code: string; slug: string }>>("/paystack/banks"),
+  getBillingPlans: () => apiClient.get<BillingPlansResponse>("/settings/billing/plans"),
 };

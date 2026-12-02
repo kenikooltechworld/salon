@@ -25,6 +25,7 @@ class CustomerCreate(BaseModel):
     communication_preference: CommunicationPreference = "email"
     status: CustomerStatus = "active"
     notification_preferences: Optional[dict] = None
+    country_code: Optional[str] = Field(default=None, max_length=3)
 
 
 class CustomerUpdate(BaseModel):
@@ -40,6 +41,7 @@ class CustomerUpdate(BaseModel):
     communication_preference: Optional[CommunicationPreference] = None
     status: Optional[CustomerStatus] = None
     notification_preferences: Optional[dict] = None
+    country_code: Optional[str] = Field(default=None, max_length=3)
 
 
 class CustomerRead(BaseModel):
@@ -62,6 +64,7 @@ class CustomerRead(BaseModel):
     phone_verified: bool = False
     has_portal_access: bool = False
     notification_preferences: Optional[dict] = None
+    country_code: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 

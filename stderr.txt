@@ -1,0 +1,7 @@
+At line:1 char:55
++ cd 'C:\Users\kenik\OneDrive\Pictures\salon\app\salon' && npm run lint
++                                                       ~~
+The token '&&' is not a valid statement separator in this version.
+    + CategoryInfo          : ParserError: (:) [], ParentContainsErrorRecordException
+    + FullyQualifiedErrorId : InvalidEndOfLine
+ 

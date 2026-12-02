@@ -5,6 +5,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.pricing_plan import PricingPlan
 from app.models.subscription import Subscription
 from app.models.tenant import Tenant
 from app.schemas.tenant_settings import (
@@ -36,6 +37,7 @@ def _subscription_payload(tenant: Tenant, subscription: Subscription | None = No
     tier = tenant.subscription_tier or "trial"
     status = tenant.status or "active"
     billing_cycle = "monthly" if tier != "trial" else "trial"
+    # Base payload from tenant + subscription data
     payload = {
         "plan_name": tier.capitalize(),
         "plan_tier": {"trial": 0, "starter": 1, "professional": 2, "enterprise": 3, "basic": 1, "pro": 2}.get(tier, 0),
