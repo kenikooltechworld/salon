@@ -625,7 +625,7 @@ async def owner_dashboard_revenue(current_user: User = Depends(get_current_user)
             UserModel.first_name,
             UserModel.last_name,
             func.coalesce(func.sum(Appointment.price), 0).label("revenue"),
-        ).join(Staff, Staff.id == Appointment.staff_id)
+        ).join(Staff, Staff.id == cast(Appointment.staff_id, PG_UUID))
         .join(UserModel, UserModel.id == cast(Staff.user_id, PG_UUID))
         .where(
             Appointment.tenant_id == current_user.tenant_id,
@@ -639,7 +639,7 @@ async def owner_dashboard_revenue(current_user: User = Depends(get_current_user)
             UserModel.first_name,
             UserModel.last_name,
             func.coalesce(func.sum(Appointment.price), 0).label("revenue"),
-        ).join(Staff, Staff.id == Appointment.staff_id)
+        ).join(Staff, Staff.id == cast(Appointment.staff_id, PG_UUID))
         .join(UserModel, UserModel.id == cast(Staff.user_id, PG_UUID))
         .where(
             Appointment.tenant_id == current_user.tenant_id,
@@ -695,7 +695,7 @@ async def owner_dashboard_staff(current_user: User = Depends(get_current_user), 
         staff_revenue = await session.scalar(
             select(func.coalesce(func.sum(Appointment.price), 0)).where(
                 Appointment.tenant_id == current_user.tenant_id,
-                Appointment.staff_id == staff.id,
+                Appointment.staff_id == cast(staff.id, PG_UUID),
                 Appointment.start_time >= month_start,
                 Appointment.status.in_(["completed", "confirmed", "scheduled"]),
             )
@@ -706,7 +706,7 @@ async def owner_dashboard_staff(current_user: User = Depends(get_current_user), 
         appt_count = await session.scalar(
             select(func.count(Appointment.id)).where(
                 Appointment.tenant_id == current_user.tenant_id,
-                Appointment.staff_id == staff.id,
+                Appointment.staff_id == cast(staff.id, PG_UUID),
                 Appointment.start_time >= month_start,
             )
         )
