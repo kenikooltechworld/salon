@@ -40,8 +40,8 @@ export default function ProfilePage() {
   const fetchActivity = async () => {
     try {
       const [metricsRes, pendingRes] = await Promise.all([authApi.dashboardMetrics(), authApi.dashboardPendingActions()]);
-      const m = metricsRes.data.data || metricsRes.data; const p = pendingRes.data.data || pendingRes.data;
-      setActivity({ totalAppointments: m.appointments?.thisMonth || 0, totalRevenue: m.revenue?.current || 0, totalCustomers: 0, pendingActions: p.total || 0 });
+      const m = metricsRes.data; const p = pendingRes.data;
+      setActivity({ totalAppointments: m.appointments?.thisMonth || 0, totalRevenue: m.revenue?.current || 0, totalCustomers: 0, pendingActions: p.data?.total || 0 });
     } catch (err) { console.error("Failed to load activity stats:", err); }
   };
 

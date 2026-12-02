@@ -50,15 +50,76 @@ export interface SettingsResponse {
 }
 
 export interface DashboardMetrics {
-  data: {
-    appointments: { thisMonth: number };
-    revenue: { current: number };
-    customers?: { total: number };
-  };
+  revenue: {
+    current: number
+    previous: number
+    trend: "up" | "down" | "neutral"
+    trendPercentage: number
+  }
+  appointments: {
+    today: number
+    thisWeek: number
+    thisMonth: number
+    trend: "up" | "down" | "neutral"
+  }
+  satisfaction: {
+    score: number
+    count: number
+    trend: "up" | "down" | "neutral"
+  }
+  staffUtilization: {
+    percentage: number
+    bookedHours: number
+    availableHours: number
+  }
+  pendingPayments: {
+    count: number
+    totalAmount: number
+  }
+  inventoryStatus: {
+    lowStockCount: number
+    expiringCount: number
+  }
 }
 
 export interface DashboardPendingActions {
   data: { total: number };
+}
+
+export interface PendingAction {
+  id: string;
+  type: "payment" | "staff" | "inventory" | "customer" | "system";
+  description: string;
+  priority: "high" | "medium" | "low";
+  dueDate: string;
+}
+
+export interface RevenueAnalytics {
+  totalRevenue: number;
+  averageDailyRevenue: number;
+  growthPercentage: number;
+  dailyRevenue: { date: string; revenue: number; label?: string }[];
+  weeklyRevenue: { date: string; revenue: number; label?: string }[];
+  monthlyRevenue: { date: string; revenue: number; label?: string }[];
+  byService: { serviceName: string; revenue: number; percentage: number }[];
+  byStaff: { staffName: string; revenue: number; percentage: number }[];
+}
+
+export interface StaffPerformanceData {
+  topStaff: { staffId: string; staffName: string; revenueRank: number; revenue: number; revenueGrowth: number; utilizationRate: number; satisfactionScore: number | null; attendanceRate: number }[];
+  averageUtilization: number;
+  averageSatisfaction: number | null;
+  averageAttendance: number;
+}
+
+export interface Appointment {
+  id: string;
+  customerName: string;
+  serviceName: string;
+  staffName: string;
+  startTime: string;
+  endTime: string;
+  status: string;
 }
 
 export interface TenantSettingsUpdate {

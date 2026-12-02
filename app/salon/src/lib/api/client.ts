@@ -4,8 +4,8 @@ import type { ApiError } from "./types";
 const baseURL = import.meta.env.VITE_API_URL || "https://api.kenikoolsalon.com/api/v1";
 
 export const TIMEOUTS = {
-  DEFAULT: 15000,
-  UPLOAD: 60000,
+  DEFAULT: 240_000,
+  UPLOAD: 60_000,
 } as const;
 
 export const apiClient: AxiosInstance = axios.create({
