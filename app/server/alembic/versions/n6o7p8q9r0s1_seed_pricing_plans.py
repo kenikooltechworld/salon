@@ -27,7 +27,8 @@ def upgrade() -> None:
             0, 0, 'NGN',
             '[\"1 staff member\", \"50 bookings/month\", \"Basic client management\", \"100 clients\", \"1 location\", \"Mobile app access\", \"Basic analytics\", \"Email support\"]'::jsonb,
             15, true, true, false
-        );
+        )
+        ON CONFLICT DO NOTHING;
     """)
     )
 
@@ -43,7 +44,8 @@ def upgrade() -> None:
             10000, 102000, 'NGN',
             '[\"Up to 3 staff members\", \"Unlimited bookings\", \"Offline POS system\", \"500 clients\", \"Client management\", \"100 SMS notifications/month\", \"Email support\", \"Mobile app access\", \"Basic analytics\", \"Custom branding\"]'::jsonb,
             15, false, true, false
-        );
+        )
+        ON CONFLICT DO NOTHING;
     """)
     )
 
@@ -59,7 +61,8 @@ def upgrade() -> None:
             20000, 204000, 'NGN',
             '[\"Up to 5 staff members\", \"Unlimited bookings\", \"Full POS with offline mode\", \"1,000 clients\", \"Client management\", \"300 SMS notifications/month\", \"Email support\", \"Mobile app access\", \"Basic analytics\", \"Basic branding\"]'::jsonb,
             15, false, true, false
-        );
+        )
+        ON CONFLICT DO NOTHING;
     """)
     )
 
@@ -75,7 +78,8 @@ def upgrade() -> None:
             35000, 357000, 'NGN',
             '[\"Up to 10 staff members\", \"Unlimited bookings\", \"Full POS with offline mode\", \"2,000 clients\", \"Inventory management\", \"500 SMS notifications/month\", \"Marketing campaigns\", \"Loyalty programs\", \"Advanced analytics\", \"Priority email support\", \"Custom branding\", \"Gift cards & Packages\", \"Memberships & Packages\", \"Advanced Reports\", \"Financial Reports\", \"POS Reports\", \"Integrations (Calendar, Accounting, Social, SMS)\"]'::jsonb,
             15, false, true, true
-        );
+        )
+        ON CONFLICT DO NOTHING;
     """)
     )
 
@@ -91,7 +95,8 @@ def upgrade() -> None:
             65000, 663000, 'NGN',
             '[\"Up to 25 staff members\", \"Unlimited bookings\", \"Unlimited clients\", \"Full inventory management\", \"2,000 SMS notifications/month\", \"Advanced marketing campaigns\", \"Accounting & Financial reports\", \"Package management\", \"Custom domain support\", \"Priority phone support\", \"Dedicated account manager\", \"Advanced security features\", \"Multi-Location Management\", \"Location-Specific Configuration\", \"Consolidated Reporting\", \"Resource Management (Rooms, Chairs, Equipment)\", \"Revenue Analytics\", \"Financial Reconciliation\", \"White-Label Analytics\", \"AI Chatbot\"]'::jsonb,
             15, false, true, false
-        );
+        )
+        ON CONFLICT DO NOTHING;
     """)
     )
 
@@ -107,7 +112,8 @@ def upgrade() -> None:
             120000, 1224000, 'NGN',
             '[\"Up to 50 staff members\", \"Unlimited bookings\", \"Unlimited clients\", \"3 locations\", \"Full inventory management\", \"5,000 SMS notifications/month\", \"Advanced marketing campaigns\", \"Complete accounting suite\", \"White-label booking pages\", \"Custom domain support\", \"Full API access\", \"Priority 24/7 support\", \"Custom integrations\", \"Voice assistant integration\"]'::jsonb,
             15, false, true, false
-        );
+        )
+        ON CONFLICT DO NOTHING;
     """)
     )
 

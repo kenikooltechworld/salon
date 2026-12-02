@@ -1,51 +1,50 @@
 import { useState } from "react";
-import { Box, Card, Flex, Heading, NativeSelect, Spinner, Stack, Text } from "@chakra-ui/react";
-import { useParams } from "react-router-dom";
+import { Alert, Box, Card, Flex, Heading, NativeSelect, Spinner, Stack, Text } from "@chakra-ui/react";
 import { useAuthStore } from "@/features/auth";
-import { formatNaira } from "@/components/ui/naira";
+import { formatCurrency, useCurrency } from "@/components/ui/naira";
 import { revenueApi, type RevenuePeriod, type RevenueOverview, type RevenueByServiceResponse, type RevenueByStaffResponse, type PaymentStatusBreakdown, type RefundBreakdown, type RevenueTimeSeries } from "@/features/revenue/api";
 import { useQuery } from "@tanstack/react-query";
 
 export default function RevenueDashboardPage() {
   const { user, tenant } = useAuthStore();
-  const { id: tenantId } = useParams();
+  const currency = useCurrency();
 
   const [period, setPeriod] = useState<RevenuePeriod>("month");
 
-  const { data: overview, isLoading: overviewLoading } = useQuery<RevenueOverview>({
+  const { data: overview, isLoading: overviewLoading, isError: overviewError } = useQuery<RevenueOverview>({
     queryKey: ["revenue-overview", period],
     queryFn: async () => revenueApi.overview({ period }),
-    enabled: !!tenantId,
+    enabled: !!user && !!tenant,
   });
 
-  const { data: timeSeries, isLoading: timeSeriesLoading } = useQuery<RevenueTimeSeries>({
+  const { data: timeSeries, isLoading: timeSeriesLoading, isError: timeSeriesError } = useQuery<RevenueTimeSeries>({
     queryKey: ["revenue-timeseries", period],
     queryFn: async () => revenueApi.timeSeries({ period }),
-    enabled: !!tenantId,
+    enabled: !!user && !!tenant,
   });
 
-  const { data: byService, isLoading: byServiceLoading } = useQuery<RevenueByServiceResponse>({
+  const { data: byService, isLoading: byServiceLoading, isError: byServiceError } = useQuery<RevenueByServiceResponse>({
     queryKey: ["revenue-byservice", period],
     queryFn: async () => revenueApi.byService({ period, limit: 8 }),
-    enabled: !!tenantId,
+    enabled: !!user && !!tenant,
   });
 
-  const { data: byStaff, isLoading: byStaffLoading } = useQuery<RevenueByStaffResponse>({
+  const { data: byStaff, isLoading: byStaffLoading, isError: byStaffError } = useQuery<RevenueByStaffResponse>({
     queryKey: ["revenue-bystaff", period],
     queryFn: async () => revenueApi.byStaff({ period, limit: 6 }),
-    enabled: !!tenantId,
+    enabled: !!user && !!tenant,
   });
 
-  const { data: paymentStatus, isLoading: paymentStatusLoading } = useQuery<PaymentStatusBreakdown>({
+  const { data: paymentStatus, isLoading: paymentStatusLoading, isError: paymentStatusError } = useQuery<PaymentStatusBreakdown>({
     queryKey: ["revenue-paymentstatus", period],
     queryFn: async () => revenueApi.paymentStatusBreakdown({ period }),
-    enabled: !!tenantId,
+    enabled: !!user && !!tenant,
   });
 
-  const { data: refunds, isLoading: refundsLoading } = useQuery<RefundBreakdown>({
+  const { data: refunds, isLoading: refundsLoading, isError: refundsError } = useQuery<RefundBreakdown>({
     queryKey: ["revenue-refunds", period],
     queryFn: async () => revenueApi.refunds({ period }),
-    enabled: !!tenantId,
+    enabled: !!user && !!tenant,
   });
 
   if (!tenant || !user) {
@@ -74,7 +73,7 @@ export default function RevenueDashboardPage() {
   }
 
   const formatAmount = (value: number | string | null | undefined) =>
-    value != null ? formatNaira(Number(value)) : "—";
+    value != null ? formatCurrency(Number(value), currency) : "—";
 
   return (
     <Box p={6} maxW="xl" mx="auto">
@@ -131,6 +130,22 @@ export default function RevenueDashboardPage() {
           </Text>
         </Flex>
       </Card.Root>
+
+      {[
+        overviewError,
+        timeSeriesError,
+        byServiceError,
+        byStaffError,
+        paymentStatusError,
+        refundsError,
+      ].some(Boolean) && (
+        <Alert.Root status="error" mb={3}>
+          <Alert.Indicator />
+          <Alert.Description>
+            Some revenue data could not be loaded. Check your report access and try again later.
+          </Alert.Description>
+        </Alert.Root>
+      )}
 
       {/* Time Series */}
       <Card.Root p={4} mb={3} shadow="sm">
