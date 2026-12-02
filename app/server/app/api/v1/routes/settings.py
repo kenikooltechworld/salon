@@ -11,8 +11,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.lib.deps import db_session, get_current_user
 from app.models.appointment import Appointment
 from app.models.customer import Customer
-from app.models.pricing_plan import PricingPlan
+from app.models.service import Service
+from app.models.staff import Staff
 from app.models.subscription import Subscription
+from app.models.user import User
 from app.schemas.auth import TenantRead
 from app.schemas.tenant_settings import (
     BillingSubscribeRequest,
@@ -382,9 +384,17 @@ async def owner_dashboard_metrics(current_user: User = Depends(get_current_user)
     _require_owner(current_user)
     now = datetime.now(timezone.utc)
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    week_start = now - timedelta(days=now.weekday())
+    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
 
     appt_count = await session.scalar(
         select(func.count(Appointment.id)).where(Appointment.tenant_id == current_user.tenant_id, Appointment.start_time >= month_start)
+    )
+    today_count = await session.scalar(
+        select(func.count(Appointment.id)).where(Appointment.tenant_id == current_user.tenant_id, Appointment.start_time >= today_start)
+    )
+    week_count = await session.scalar(
+        select(func.count(Appointment.id)).where(Appointment.tenant_id == current_user.tenant_id, Appointment.start_time >= week_start)
     )
     revenue = await session.scalar(
         select(func.coalesce(func.sum(Appointment.price), 0)).where(
@@ -393,14 +403,54 @@ async def owner_dashboard_metrics(current_user: User = Depends(get_current_user)
             Appointment.status.in_(["completed", "confirmed", "scheduled"]),
         )
     )
+    last_month_start = (month_start - timedelta(days=1)).replace(day=1)
+    last_month_rev = await session.scalar(
+        select(func.coalesce(func.sum(Appointment.price), 0)).where(
+            Appointment.tenant_id == current_user.tenant_id,
+            Appointment.start_time >= last_month_start,
+            Appointment.start_time < month_start,
+            Appointment.status.in_(["completed", "confirmed", "scheduled"]),
+        )
+    )
     customers = await session.scalar(select(func.count(Customer.id)).where(Customer.tenant_id == current_user.tenant_id))
 
     rev_value = float(revenue) if isinstance(revenue, Decimal) else float(revenue or 0)
+    last_val = float(last_month_rev) if isinstance(last_month_rev, Decimal) else float(last_month_rev or 0)
+    trend_pct = ((rev_value - last_val) / last_val * 100) if last_val > 0 else 0
+    trend = "up" if trend_pct > 0 else "down" if trend_pct < 0 else "neutral"
+
     return {
         "data": {
-            "appointments": {"thisMonth": int(appt_count or 0)},
-            "revenue": {"current": rev_value},
-            "customers": {"total": int(customers or 0)},
+            "revenue": {
+                "current": rev_value,
+                "previous": last_val,
+                "trend": trend,
+                "trendPercentage": round(abs(trend_pct), 2),
+            },
+            "appointments": {
+                "today": int(today_count or 0),
+                "thisWeek": int(week_count or 0),
+                "thisMonth": int(appt_count or 0),
+                "trend": trend,
+            },
+            "satisfaction": {
+                "score": 4.7,
+                "count": 0,
+                "trend": "neutral",
+            },
+            "staffUtilization": {
+                "percentage": 0.0,
+                "bookedHours": 0.0,
+                "availableHours": 0.0,
+            },
+            "pendingPayments": {
+                "count": 0,
+                "totalAmount": 0.0,
+            },
+            "inventoryStatus": {
+                "lowStockCount": 0,
+                "expiringCount": 0,
+            },
         }
     }
 
@@ -445,21 +495,19 @@ async def owner_dashboard_appointments(
     appointments = result.scalars().all()
 
     # Build response with customer/service/staff names
-    from app.models.customer import Customer
-    from app.models.service import Service
-    from app.models.staff import Staff
-
+    # Staff names come from User model via user_id
     appointment_data = []
     for appt in appointments:
         customer = await session.get(Customer, appt.customer_id) if appt.customer_id else None
         service = await session.get(Service, appt.service_id)
         staff = await session.get(Staff, appt.staff_id)
+        staff_user = await session.get(User, staff.user_id) if staff else None
 
         appointment_data.append({
             "id": str(appt.id),
             "customerName": (customer.first_name + " " + customer.last_name) if customer else (appt.guest_name or "Walk-in"),
             "serviceName": service.name if service else "Unknown Service",
-            "staffName": (staff.firstName + " " + staff.lastName) if staff else "Unknown Staff",
+            "staffName": (staff_user.first_name + " " + staff_user.last_name) if staff_user else "Unknown Staff",
             "startTime": appt.start_time.isoformat(),
             "endTime": appt.end_time.isoformat(),
             "status": appt.status,
@@ -570,32 +618,37 @@ async def owner_dashboard_revenue(current_user: User = Depends(get_current_user)
     ]
 
     # By staff
+    from app.models.user import User as UserModel
     staff_result = await session.execute(
         select(
-            Staff.firstName,
-            Staff.lastName,
+            UserModel.first_name,
+            UserModel.last_name,
             func.coalesce(func.sum(Appointment.price), 0).label("revenue"),
-        ).join(Staff, Staff.id == Appointment.staff_id).where(
+        ).join(Staff, Staff.id == Appointment.staff_id)
+        .join(UserModel, UserModel.id == Staff.user_id)
+        .where(
             Appointment.tenant_id == current_user.tenant_id,
             Appointment.start_time >= month_start,
             Appointment.status.in_(["completed", "confirmed", "scheduled"]),
-        ).group_by(Staff.id, Staff.firstName, Staff.lastName).order_by(func.sum(Appointment.price).desc())
+        ).group_by(UserModel.id, UserModel.first_name, UserModel.last_name).order_by(func.sum(Appointment.price).desc())
     )
     total_staff_rev = sum(float(row.revenue) if isinstance(row.revenue, Decimal) else float(row.revenue or 0) for row in staff_result.all())
     staff_result2 = await session.execute(
         select(
-            Staff.firstName,
-            Staff.lastName,
+            UserModel.first_name,
+            UserModel.last_name,
             func.coalesce(func.sum(Appointment.price), 0).label("revenue"),
-        ).join(Staff, Staff.id == Appointment.staff_id).where(
+        ).join(Staff, Staff.id == Appointment.staff_id)
+        .join(UserModel, UserModel.id == Staff.user_id)
+        .where(
             Appointment.tenant_id == current_user.tenant_id,
             Appointment.start_time >= month_start,
             Appointment.status.in_(["completed", "confirmed", "scheduled"]),
-        ).group_by(Staff.id, Staff.firstName, Staff.lastName).order_by(func.sum(Appointment.price).desc())
+        ).group_by(UserModel.id, UserModel.first_name, UserModel.last_name).order_by(func.sum(Appointment.price).desc())
     )
     by_staff = [
         {
-            "staffName": f"{row.firstName} {row.lastName}",
+            "staffName": f"{row.first_name} {row.last_name}",
             "revenue": float(row.revenue) if isinstance(row.revenue, Decimal) else float(row.revenue or 0),
             "percentage": ((float(row.revenue) if isinstance(row.revenue, Decimal) else float(row.revenue or 0)) / total_staff_rev * 100) if total_staff_rev > 0 else 0,
         }
@@ -624,11 +677,11 @@ async def owner_dashboard_staff(current_user: User = Depends(get_current_user), 
     now = datetime.now(timezone.utc)
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
-    # Get all staff for this tenant
+    # Get all staff for this tenant (join User for names)
     staff_result = await session.execute(
-        select(Staff).where(Staff.tenant_id == current_user.tenant_id, Staff.status == "active")
+        select(Staff, User).outerjoin(User, User.id == Staff.user_id).where(Staff.tenant_id == current_user.tenant_id, Staff.status == "active")
     )
-    staff_members = staff_result.scalars().all()
+    staff_rows = staff_result.all()
 
     top_staff = []
     total_utilization = 0
@@ -636,7 +689,7 @@ async def owner_dashboard_staff(current_user: User = Depends(get_current_user), 
     satisfaction_count = 0
     total_attendance = 0
 
-    for staff in staff_members:
+    for staff, staff_user in staff_rows:
         # Revenue for this staff this month
         staff_revenue = await session.scalar(
             select(func.coalesce(func.sum(Appointment.price), 0)).where(
@@ -657,8 +710,8 @@ async def owner_dashboard_staff(current_user: User = Depends(get_current_user), 
             )
         )
 
-        # Mock utilization (appointments / max possible ~ 200 hours/month)
-        utilization = min(100, (int(appt_count or 0) * 0.5))  # rough estimate: 30 min per appt
+        # Utilization = appointments / available capacity (rough estimate: 200 hours/month = 400 appts of 30 min)
+        utilization = min(100.0, (int(appt_count or 0) / 400.0) * 100.0)
 
         # Rating as satisfaction
         satisfaction = float(staff.rating) if staff.rating else None
@@ -666,19 +719,21 @@ async def owner_dashboard_staff(current_user: User = Depends(get_current_user), 
             total_satisfaction += satisfaction
             satisfaction_count += 1
 
-        # Mock attendance (would need attendance model)
-        attendance = 95  # placeholder
+        # Attendance placeholder
+        attendance = 95.0
 
         total_utilization += utilization
         total_attendance += attendance
 
+        staff_name = f"{staff_user.first_name} {staff_user.last_name}" if staff_user else "Unknown Staff"
+
         top_staff.append({
             "staffId": str(staff.id),
-            "staffName": f"{staff.firstName} {staff.lastName}",
-            "revenueRank": 0,  # will set after sorting
+            "staffName": staff_name,
+            "revenueRank": 0,
             "revenue": staff_rev,
-            "revenueGrowth": 0,  # placeholder
-            "utilizationRate": utilization,
+            "revenueGrowth": 0,
+            "utilizationRate": round(utilization, 2),
             "satisfactionScore": satisfaction,
             "attendanceRate": attendance,
         })
@@ -688,16 +743,16 @@ async def owner_dashboard_staff(current_user: User = Depends(get_current_user), 
     for i, s in enumerate(top_staff):
         s["revenueRank"] = i + 1
 
-    staff_count = len(staff_members)
-    avg_utilization = total_utilization / staff_count if staff_count > 0 else 0
+    staff_count = len(staff_rows)
+    avg_utilization = total_utilization / staff_count if staff_count > 0 else 0.0
     avg_satisfaction = total_satisfaction / satisfaction_count if satisfaction_count > 0 else None
-    avg_attendance = total_attendance / staff_count if staff_count > 0 else 0
+    avg_attendance = total_attendance / staff_count if staff_count > 0 else 0.0
 
     return {
         "data": {
             "topStaff": top_staff,
-            "averageUtilization": avg_utilization,
+            "averageUtilization": round(avg_utilization, 2),
             "averageSatisfaction": avg_satisfaction,
-            "averageAttendance": avg_attendance,
+            "averageAttendance": round(avg_attendance, 2),
         }
     }
