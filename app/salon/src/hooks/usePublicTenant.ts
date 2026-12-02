@@ -36,7 +36,7 @@ export function usePublicServices() {
     queryKey: ["public-services", subdomain],
     queryFn: async () => {
       const { data } = await apiClient.get("/public/services", { params: { page: 1, page_size: 100 } });
-      return data;
+      return data?.services || [];
     },
     enabled: !!subdomain,
   });
@@ -48,7 +48,7 @@ export function usePublicServicePackages() {
     queryKey: ["public-service-packages", subdomain],
     queryFn: async () => {
       const { data } = await apiClient.get("/public/service-packages", { params: { page: 1, page_size: 100 } });
-      return data;
+      return data?.packages || [];
     },
     enabled: !!subdomain,
   });
@@ -60,7 +60,7 @@ export function usePublicServiceAddons(serviceId?: string) {
     queryKey: ["public-service-addons", subdomain, serviceId],
     queryFn: async () => {
       const { data } = await apiClient.get("/public/service-addons", { params: serviceId ? { service_id: serviceId } : undefined });
-      return data;
+      return data?.addons || [];
     },
     enabled: !!subdomain,
   });
