@@ -1,19 +1,16 @@
 import { Badge, Button, Card, Skeleton } from "@chakra-ui/react"
 import { AlertCircleIcon, CheckIcon, XIcon } from "@/components/icons"
 import type { PendingAction } from "@/features/auth/types"
-import { useState } from "react"
-import { formatDate } from "@/lib/utils/date"
 
 interface PendingActionsProps {
   actions: PendingAction[]
   isLoading?: boolean
   error?: string
   onRetry?: () => void
-  onReview?: (action: PendingAction) => void
-  onMarkComplete?: (action: PendingAction) => void
-  onDismiss?: (action: PendingAction) => void
-  totalCount?: number
-  isResolving?: boolean
+  onMarkComplete?: (actionId: string) => void
+  onDismiss?: (actionId: string) => void
+  isMarkingComplete?: boolean
+  isDismissing?: boolean
 }
 
 const typeIcons: Record<string, React.ReactNode> = {
@@ -29,13 +26,11 @@ export function PendingActions({
   isLoading = false,
   error,
   onRetry,
-  onReview,
   onMarkComplete,
   onDismiss,
-  totalCount = actions.length,
-  isResolving = false,
+  isMarkingComplete = false,
+  isDismissing = false,
 }: PendingActionsProps) {
-  const [showAll, setShowAll] = useState(false)
   const safeActions = Array.isArray(actions) ? actions : []
 
   if (isLoading) {
@@ -91,7 +86,7 @@ export function PendingActions({
     )
   }
 
-  const displayedActions = showAll ? safeActions : safeActions.slice(0, 10)
+  const displayedActions = safeActions.slice(0, 10)
   const hasMore = safeActions.length > 10
 
   return (
@@ -116,30 +111,21 @@ export function PendingActions({
                     {action.priority}
                   </Badge>
                 </div>
-                <p className="text-xs text.fg.muted">Due: {formatDate(action.dueDate)}</p>
+                <p className="text-xs text.fg.muted">Due: {action.dueDate}</p>
               </div>
-              <div className="flex items-center gap-1 ml-2">
-                {action.actionUrl && onReview && (
-                  <Button type="button" variant="outline" size="sm" onClick={() => onReview(action)}>
-                    Review
-                  </Button>
-                )}
-                {onMarkComplete && (
-                  <Button type="button" variant="ghost" size="sm" aria-label="Mark as complete" title="Mark as complete" disabled={isResolving} onClick={() => onMarkComplete(action)}>
-                    <CheckIcon size={16} />
-                  </Button>
-                )}
-                {onDismiss && (
-                  <Button type="button" variant="ghost" size="sm" aria-label="Dismiss action" title="Dismiss" disabled={isResolving} onClick={() => onDismiss(action)}>
-                    <XIcon size={16} />
-                  </Button>
-                )}
+              <div className="flex gap-2 ml-2">
+                <Button type="button" variant="ghost" size="sm" onClick={() => onMarkComplete?.(action.id)} disabled={isMarkingComplete} title="Mark as complete">
+                  <CheckIcon size={16} />
+                </Button>
+                <Button type="button" variant="ghost" size="sm" onClick={() => onDismiss?.(action.id)} disabled={isDismissing} title="Dismiss">
+                  <XIcon size={16} />
+                </Button>
               </div>
             </div>
           ))}
-          {(hasMore || totalCount > safeActions.length) && (
-            <Button variant="outline" className="w-full" size="sm" onClick={() => setShowAll((value) => !value)}>
-              {showAll ? "Show fewer" : `View All (${totalCount} total)`}
+          {hasMore && (
+            <Button variant="outline" className="w-full" size="sm">
+              View All ({safeActions.length} total)
             </Button>
           )}
         </div>
