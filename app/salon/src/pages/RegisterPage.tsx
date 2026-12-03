@@ -7,14 +7,14 @@ import {
   Card,
   Input,
   NativeSelect,
-  Stack,
+  SimpleGrid,
   Text,
 } from "@chakra-ui/react";
 import { AuthHeader } from "@/components/auth/AuthHeader";
 import { TrustIndicators } from "@/components/auth/TrustIndicators";
 import { useRegisterSalon } from "@/hooks/useRegistration";
 import { toaster } from "@/components/ui/toaster";
-import { COUNTRIES, validatePhone, normalisePhone } from "@/lib/constants/countries";
+import { COUNTRIES, getCountryByCode, validatePhone, normalisePhone } from "@/lib/constants/countries";
 import { getApiErrorMessage, validateEmail, validatePassword } from "@/lib/utils/auth-validation";
 
 const DEFAULT_COUNTRY_CODE = "NG";
@@ -52,6 +52,11 @@ export default function RegisterPage() {
     (c) => <option key={c.code} value={c.code}>{c.name} ({c.dial_code})</option>
   );
 
+  const selectedCountry = getCountryByCode(form.country_code);
+  const phonePlaceholder = selectedCountry
+    ? `${selectedCountry.dial_code} 123 456 7890`
+    : "+234 123 456 7890";
+
   const validate = (name: string, value: string) => {
     const v = value.trim();
     if (name === "email") return !v ? "Email is required" : !validateEmail(v) ? "Enter a valid email address" : "";
@@ -77,6 +82,15 @@ export default function RegisterPage() {
       if (msg) n[name] = msg; else delete n[name];
       return n;
     });
+    // Changing country invalidates a previously-entered phone number.
+    if (name === "country_code" && form.phone.trim()) {
+      const phoneMsg = validate("phone", form.phone);
+      setErrors((p) => {
+        const n = { ...p };
+        if (phoneMsg) n.phone = phoneMsg; else delete n.phone;
+        return n;
+      });
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -125,10 +139,10 @@ export default function RegisterPage() {
     }
   };
 
-  const field = (name: keyof RegisterFormValues, label: string, type = "text", placeholder = "", required = false) => {
+  const field = (name: keyof RegisterFormValues, label: string, type = "text", placeholder = "", required = false, fullWidth = false) => {
     if (name === "country_code") {
       return (
-        <Box mb={2}>
+        <Box mb={2} gridColumn={fullWidth ? "1 / -1" : undefined}>
           <Text fontSize="sm" fontWeight="medium" mb="2">{label}</Text>
           <NativeSelect.Root disabled={registerMutation.isPending}>
             <NativeSelect.Field value={form.country_code} onChange={(e) => onChange(name, e.target.value as string)}>
@@ -142,7 +156,7 @@ export default function RegisterPage() {
       );
     }
     return (
-      <Box mb={2}>
+      <Box mb={2} gridColumn={fullWidth ? "1 / -1" : undefined}>
         <Text fontSize="sm" fontWeight="medium" mb="2">{label}</Text>
         <Input
           type={type}
@@ -170,17 +184,17 @@ export default function RegisterPage() {
           </Alert.Root>
         )}
         <Box as="form" onSubmit={handleSubmit} {...({ noValidate: true } as any)}>
-          <Stack gap={4}>
-            {field("salon_name", "Salon Name *", "text", "Enter your salon name", true)}
-            {field("owner_name", "Owner Name *", "text", "Enter your full name", true)}
+          <SimpleGrid columns={{ base: 1, md: 2 }} gapX={6} gapY={2}>
+            {field("salon_name", "Salon Name *", "text", "Enter your salon name", true, true)}
+            {field("owner_name", "Owner Name *", "text", "Enter your full name", true, true)}
             {field("email", "Email *", "email", "your@email.com", true)}
-            {field("phone", "Phone *", "text", "+234 123 456 7890", true)}
             {field("country_code", "Country *", "", "", true)}
-            {field("address", "Address *", "", "Enter your salon address", true)}
+            {field("phone", "Phone *", "text", phonePlaceholder, true)}
+            {field("address", "Address *", "", "Enter your salon address", true, true)}
             {field("bank_account", "Bank Account (Optional)", "text", "Bank account number")}
             {field("referral_code", "Referral Code (Optional)", "text", "Referral code")}
-            <Button type="submit" colorPalette="brand" w="full" loading={registerMutation.isPending}>Create Account</Button>
-          </Stack>
+          </SimpleGrid>
+          <Button type="submit" colorPalette="brand" w="full" loading={registerMutation.isPending} mt={4}>Create Account</Button>
         </Box>
         <Text mt="6" textAlign="center" fontSize="sm" color="fg.muted">
           Already have an account? <Link to="/auth/login"><Text as="span" color="brand.500" fontWeight="medium">Sign in</Text></Link>

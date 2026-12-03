@@ -11,7 +11,7 @@ export function AuthLayout() {
         <ColorModeButton />
       </Flex>
       <Box flex="1" bg={{ base: "bg", md: "bg.muted/30" }} py={{ base: 6, md: 10 }}>
-        <Container maxW="lg"><Outlet /></Container>
+        <Container maxW="3xl"><Outlet /></Container>
       </Box>
     </Flex>
   );
