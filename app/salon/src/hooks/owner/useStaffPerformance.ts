@@ -7,7 +7,7 @@ export function useStaffPerformance() {
     queryKey: ["owner", "staff-performance"],
     queryFn: async () => {
       const res = await apiClient.get<{ data: StaffPerformanceData }>(
-        "/owner/dashboard/staff"
+        "/owner/dashboard/staff-performance"
       )
       return res.data.data
     },

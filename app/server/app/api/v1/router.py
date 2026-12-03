@@ -14,6 +14,7 @@ from app.api.v1.routes import media as media_routes
 from app.api.v1.routes import notifications as notification_routes
 from app.api.v1.routes import notification_preference as notification_preference_routes
 from app.api.v1.routes import invoices as invoice_routes
+from app.api.v1.routes import inventory as inventory_routes
 from app.api.v1.routes import payments as payment_routes
 from app.api.v1.routes import public_booking as public_booking_routes
 from app.api.v1.routes import public_services as public_service_routes
@@ -55,6 +56,7 @@ api_router.include_router(service_commission_routes.router)
 api_router.include_router(customer_routes.router)
 api_router.include_router(customer_preference_routes.router)
 api_router.include_router(invoice_routes.router)
+api_router.include_router(inventory_routes.router)
 api_router.include_router(payment_routes.router)
 api_router.include_router(staff_settings_routes.router)
 api_router.include_router(staff_routes.router)

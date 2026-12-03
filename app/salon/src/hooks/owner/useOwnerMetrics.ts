@@ -29,8 +29,8 @@ export interface OwnerMetrics {
     totalAmount: number
   }
   inventoryStatus: {
-    lowStockCount: number | null
-    expiringCount: number | null
+    lowStockCount: number
+    expiringCount: number
   }
 }
 

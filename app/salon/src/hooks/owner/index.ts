@@ -1,5 +1,5 @@
 export { useOwnerMetrics } from "./useOwnerMetrics"
 export { useUpcomingAppointments, useCancelAppointment } from "./useUpcomingAppointments"
 export { usePendingActions, useMarkActionComplete } from "./usePendingActions"
-export { useRevenueAnalytics } from "./useRevenueAnalytics"
+export { useRevenueAnalytics, type RevenuePeriod } from "./useRevenueAnalytics"
 export { useStaffPerformance } from "./useStaffPerformance"

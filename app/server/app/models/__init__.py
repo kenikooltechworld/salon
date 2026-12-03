@@ -6,6 +6,7 @@ from .customer import Customer
 from .customer_preference import CustomerPreference
 from .goal import Goal, GoalAchievement
 from .invoice import Invoice
+from .inventory import InventoryItem
 from .notification import Notification
 from .notification_preference import NotificationPreference
 from .payment import Payment
@@ -36,6 +37,7 @@ __all__ = [
     "Customer",
     "CustomerPreference",
     "Goal","GoalAchievement","Invoice",
+    "InventoryItem",
     "Notification",
     "NotificationPreference",
     "Payment",

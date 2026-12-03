@@ -6,10 +6,10 @@ export function useUpcomingAppointments() {
   return useQuery<Appointment[], Error>({
     queryKey: ["owner", "upcoming-appointments"],
     queryFn: async () => {
-      const res = await apiClient.get<{ data: Appointment[] }>(
-        "/owner/dashboard/appointments?status=upcoming"
+      const res = await apiClient.get<{ data: { appointments: Appointment[] } }>(
+        "/owner/dashboard/appointments?status=upcoming&limit=10"
       )
-      return res.data.data
+      return res.data.data.appointments
     },
     staleTime: 30_000,
   })

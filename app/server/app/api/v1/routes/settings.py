@@ -4,15 +4,17 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import func, select, literal, cast
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
+from pydantic import BaseModel, Field
+from sqlalchemy import String, func, select, cast
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.lib.deps import db_session, get_current_user
 from app.models.appointment import Appointment
-from app.models.appointment_history import AppointmentHistory
+from app.models.attendance import AttendanceRecord
 from app.models.customer import Customer
+from app.models.inventory import InventoryItem
 from app.models.payment import Payment
 from app.models.service import Service
 from app.models.staff import Staff
@@ -53,6 +55,15 @@ router = APIRouter(tags=["settings", "owner-dashboard"])
 def _require_owner(user: User) -> None:
     if user.role not in {"owner", "admin"}:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions")
+
+
+def _require_dashboard_access(user: User) -> None:
+    if user.role not in {"owner", "admin", "manager"}:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions")
+
+
+class DashboardActionResolutionRequest(BaseModel):
+    action_type: str = Field(pattern="^(payment|staff)$")
 
 
 @router.get("/settings")
@@ -385,7 +396,7 @@ async def put_operational_settings(
 
 @router.get("/owner/dashboard/metrics")
 async def owner_dashboard_metrics(current_user: User = Depends(get_current_user), session: AsyncSession = Depends(db_session)):
-    _require_owner(current_user)
+    _require_dashboard_access(current_user)
     now = datetime.now(timezone.utc)
     today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     today_end = today_start + timedelta(days=1)
@@ -445,20 +456,20 @@ async def owner_dashboard_metrics(current_user: User = Depends(get_current_user)
         )
     )
     rating_result = await session.execute(
-        select(func.avg(AppointmentHistory.rating), func.count(AppointmentHistory.rating)).where(
-            AppointmentHistory.tenant_id == current_user.tenant_id,
-            AppointmentHistory.rating.is_not(None),
+        select(func.avg(Staff.rating), func.count(Staff.rating)).where(
+            Staff.tenant_id == current_user.tenant_id,
+            Staff.rating.is_not(None),
         )
     )
     average_rating, rating_count = rating_result.one()
 
     pending_payment_result = await session.execute(
-        select(func.count(Payment.id), func.coalesce(func.sum(Payment.amount), 0)).where(
+        select(func.count(Payment.id), func.coalesce(func.sum(Payment.amount), 0), func.min(Payment.created_at)).where(
             Payment.tenant_id == current_user.tenant_id,
             Payment.status == "pending",
         )
     )
-    pending_payment_count, pending_payment_amount = pending_payment_result.one()
+    pending_payment_count, pending_payment_amount, oldest_pending_payment = pending_payment_result.one()
 
     active_staff_count = await session.scalar(
         select(func.count(Staff.id)).where(
@@ -484,6 +495,22 @@ async def owner_dashboard_metrics(current_user: User = Depends(get_current_user)
     )
     booked_hours = float(booked_seconds or 0) / 3600
     available_hours = int(active_staff_count or 0) * 40
+    expiring_before = now + timedelta(days=30)
+    low_stock_count = await session.scalar(
+        select(func.count(InventoryItem.id)).where(
+            InventoryItem.tenant_id == current_user.tenant_id,
+            InventoryItem.is_active.is_(True),
+            InventoryItem.quantity < InventoryItem.reorder_level,
+        )
+    )
+    expiring_count = await session.scalar(
+        select(func.count(InventoryItem.id)).where(
+            InventoryItem.tenant_id == current_user.tenant_id,
+            InventoryItem.is_active.is_(True),
+            InventoryItem.expiry_date >= now,
+            InventoryItem.expiry_date < expiring_before,
+        )
+    )
 
     rev_value = float(current_revenue or 0)
     last_val = float(previous_revenue or 0)
@@ -522,49 +549,41 @@ async def owner_dashboard_metrics(current_user: User = Depends(get_current_user)
             "pendingPayments": {
                 "count": int(pending_payment_count or 0),
                 "totalAmount": float(pending_payment_amount or 0),
+                "oldestDate": oldest_pending_payment.isoformat() if oldest_pending_payment else None,
             },
             "inventoryStatus": {
-                "lowStockCount": None,
-                "expiringCount": None,
+                "lowStockCount": int(low_stock_count or 0),
+                "expiringCount": int(expiring_count or 0),
             },
         }
     }
 
 
 @router.get("/owner/dashboard/pending-actions")
-async def owner_dashboard_pending_actions(current_user: User = Depends(get_current_user), session: AsyncSession = Depends(db_session)):
-    _require_owner(current_user)
+async def owner_dashboard_pending_actions(
+    limit: int = Query(10, ge=1, le=50),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(db_session),
+):
+    _require_dashboard_access(current_user)
     now = datetime.now(timezone.utc)
     payments_result = await session.execute(
         select(Payment).where(
             Payment.tenant_id == current_user.tenant_id,
             Payment.status == "pending",
-        ).order_by(Payment.created_at.asc()).limit(10)
+        ).order_by(Payment.created_at.asc())
     )
     time_off_result = await session.execute(
         select(TimeOffRequest).where(
             TimeOffRequest.tenant_id == current_user.tenant_id,
             TimeOffRequest.status == "pending",
-        ).order_by(TimeOffRequest.requested_at.asc()).limit(10)
+        ).order_by(TimeOffRequest.start_date.asc())
     )
-    payment_count = await session.scalar(
-        select(func.count(Payment.id)).where(
-            Payment.tenant_id == current_user.tenant_id,
-            Payment.status == "pending",
-        )
-    )
-    time_off_count = await session.scalar(
-        select(func.count(TimeOffRequest.id)).where(
-            TimeOffRequest.tenant_id == current_user.tenant_id,
-            TimeOffRequest.status == "pending",
-        )
-    )
-
     actions = [
         {
             "id": str(payment.id),
             "type": "payment",
-            "description": f"Payment of {payment.amount} is pending",
+            "description": f"Payment of {payment.amount} pending for {(now - payment.created_at).days} days",
             "priority": "high" if (now - payment.created_at).days >= 3 else "medium",
             "dueDate": payment.created_at.isoformat(),
             "actionUrl": "/revenue",
@@ -575,9 +594,9 @@ async def owner_dashboard_pending_actions(current_user: User = Depends(get_curre
         {
             "id": str(request.id),
             "type": "staff",
-            "description": "Time-off request awaiting review",
+            "description": f"Staff time-off request from {request.start_date.strftime('%B %d')}",
             "priority": "medium",
-            "dueDate": request.requested_at.isoformat(),
+            "dueDate": request.start_date.isoformat(),
             "actionUrl": "/staff",
         }
         for request in time_off_result.scalars().all()
@@ -585,33 +604,118 @@ async def owner_dashboard_pending_actions(current_user: User = Depends(get_curre
     actions.sort(key=lambda action: ({"high": 0, "medium": 1, "low": 2}[action["priority"]], action["dueDate"]))
     return {
         "data": {
-            "actions": actions[:10],
-            "total": int(payment_count or 0) + int(time_off_count or 0),
+            "actions": actions[:limit],
+            "total": len(actions),
         }
     }
+
+
+@router.post("/owner/dashboard/pending-actions/{action_id}/complete")
+async def owner_dashboard_complete_action(
+    action_id: str,
+    payload: DashboardActionResolutionRequest,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(db_session),
+):
+    _require_dashboard_access(current_user)
+    return await _resolve_dashboard_action(action_id, payload.action_type, "complete", current_user, session)
+
+
+@router.post("/owner/dashboard/pending-actions/{action_id}/dismiss")
+async def owner_dashboard_dismiss_action(
+    action_id: str,
+    payload: DashboardActionResolutionRequest,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(db_session),
+):
+    _require_dashboard_access(current_user)
+    return await _resolve_dashboard_action(action_id, payload.action_type, "dismiss", current_user, session)
+
+
+async def _resolve_dashboard_action(
+    action_id: str,
+    action_type: str,
+    resolution: str,
+    current_user: User,
+    session: AsyncSession,
+):
+    if action_type == "payment":
+        try:
+            payment_id = uuid.UUID(action_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail="Payment action not found") from exc
+        payment = (
+            await session.execute(
+                select(Payment).where(
+                    Payment.id == payment_id,
+                    Payment.tenant_id == current_user.tenant_id,
+                    Payment.status == "pending",
+                )
+            )
+        ).scalar_one_or_none()
+        if payment is None:
+            raise HTTPException(status_code=404, detail="Pending payment action not found")
+        payment.status = "success" if resolution == "complete" else "failed"
+    elif action_type == "staff":
+        try:
+            request_id = uuid.UUID(action_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail="Time-off action not found") from exc
+        time_off = (
+            await session.execute(
+                select(TimeOffRequest).where(
+                    TimeOffRequest.id == request_id,
+                    TimeOffRequest.tenant_id == current_user.tenant_id,
+                    TimeOffRequest.status == "pending",
+                )
+            )
+        ).scalar_one_or_none()
+        if time_off is None:
+            raise HTTPException(status_code=404, detail="Pending time-off action not found")
+        time_off.status = "approved" if resolution == "complete" else "denied"
+        time_off.reviewed_at = datetime.now(timezone.utc)
+        time_off.reviewed_by = str(current_user.id)
+        if resolution == "dismiss":
+            time_off.denial_reason = "Dismissed from dashboard"
+    else:
+        raise HTTPException(status_code=422, detail="Unsupported dashboard action type")
+    await session.flush()
+    return {"data": {"id": action_id, "type": action_type, "resolution": resolution}}
 
 
 @router.get("/owner/dashboard/appointments")
 async def owner_dashboard_appointments(
     status: str = "upcoming",
+    limit: int = Query(10, ge=1, le=50),
+    offset: int = Query(0, ge=0),
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(db_session),
 ):
-    _require_owner(current_user)
+    _require_dashboard_access(current_user)
     now = datetime.now(timezone.utc)
 
     query = select(Appointment).where(Appointment.tenant_id == current_user.tenant_id)
+    count_query = select(func.count(Appointment.id)).where(Appointment.tenant_id == current_user.tenant_id)
 
     if status == "upcoming":
-        query = query.where(Appointment.start_time >= now, Appointment.status.in_(["scheduled", "confirmed"]))
+        status_filter = (Appointment.start_time >= now, Appointment.status.in_(["scheduled", "confirmed"]))
+        query = query.where(*status_filter)
+        count_query = count_query.where(*status_filter)
     elif status == "past":
         query = query.where(Appointment.start_time < now)
+        count_query = count_query.where(Appointment.start_time < now)
     elif status == "all":
         pass
     else:
         query = query.where(Appointment.status == status)
+        count_query = count_query.where(Appointment.status == status)
 
-    query = query.order_by(Appointment.start_time.asc()).limit(50)
+    total = int(await session.scalar(count_query) or 0)
+    if status == "upcoming":
+        query = query.order_by(Appointment.start_time.asc())
+    else:
+        query = query.order_by(Appointment.start_time.desc())
+    query = query.offset(offset).limit(limit)
 
     result = await session.execute(query)
     appointments = result.scalars().all()
@@ -620,10 +724,20 @@ async def owner_dashboard_appointments(
     # Staff names come from User model via user_id
     appointment_data = []
     for appt in appointments:
-        customer = await session.get(Customer, appt.customer_id) if appt.customer_id else None
-        service = await session.get(Service, appt.service_id)
-        staff = await session.get(Staff, appt.staff_id)
-        staff_user = await session.get(User, staff.user_id) if staff else None
+        try:
+            customer_id = uuid.UUID(str(appt.customer_id)) if appt.customer_id else None
+            service_id = uuid.UUID(str(appt.service_id))
+            staff_id = uuid.UUID(str(appt.staff_id))
+        except ValueError:
+            customer_id = service_id = staff_id = None
+        customer = await session.get(Customer, customer_id) if customer_id else None
+        service = await session.get(Service, service_id) if service_id else None
+        staff = await session.get(Staff, staff_id) if staff_id else None
+        try:
+            staff_user_id = uuid.UUID(str(staff.user_id)) if staff and staff.user_id else None
+        except ValueError:
+            staff_user_id = None
+        staff_user = await session.get(User, staff_user_id) if staff_user_id else None
 
         appointment_data.append({
             "id": str(appt.id),
@@ -635,7 +749,129 @@ async def owner_dashboard_appointments(
             "status": appt.status,
         })
 
-    return {"data": appointment_data}
+    return {
+        "data": {
+            "appointments": appointment_data,
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+        }
+    }
+
+
+@router.get("/owner/dashboard/revenue-analytics")
+async def owner_dashboard_revenue_analytics(
+    period: str = Query("daily", pattern="^(daily|weekly|monthly)$"),
+    days: int = Query(30, ge=1, le=365),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(db_session),
+):
+    _require_dashboard_access(current_user)
+    now = datetime.now(timezone.utc)
+    window_days = min(days, {"daily": 30, "weekly": 90, "monthly": 365}[period])
+    start = now - timedelta(days=window_days)
+
+    payments = (
+        await session.execute(
+            select(Payment).where(
+                Payment.tenant_id == current_user.tenant_id,
+                Payment.status == "success",
+                Payment.created_at >= start,
+                Payment.created_at <= now,
+            ).order_by(Payment.created_at.asc())
+        )
+    ).scalars().all()
+    service_ids = {payment.service_id for payment in payments if payment.service_id}
+    staff_ids = {payment.staff_id for payment in payments if payment.staff_id}
+    services = (
+        (await session.execute(select(Service).where(Service.id.in_(service_ids)))).scalars().all()
+        if service_ids else []
+    )
+    staff_rows = (
+        (await session.execute(select(Staff).where(Staff.id.in_(staff_ids)))).scalars().all()
+        if staff_ids else []
+    )
+    service_names = {service.id: service.name for service in services}
+    users_by_id = {}
+    for staff in staff_rows:
+        try:
+            user_id = uuid.UUID(str(staff.user_id))
+        except ValueError:
+            continue
+        user = await session.get(User, user_id)
+        if user:
+            users_by_id[staff.id] = f"{user.first_name} {user.last_name}".strip()
+
+    daily_totals: dict[str, float] = {}
+    weekly_totals: dict[datetime, float] = {}
+    monthly_totals: dict[datetime, float] = {}
+    service_totals: dict[str, float] = {}
+    staff_totals: dict[str, float] = {}
+    total_revenue = 0.0
+    for payment in payments:
+        amount = float(payment.amount)
+        total_revenue += amount
+        created_at = payment.created_at
+        date_key = created_at.date().isoformat()
+        week_start = (created_at - timedelta(days=created_at.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+        month_start = created_at.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        daily_totals[date_key] = daily_totals.get(date_key, 0) + amount
+        weekly_totals[week_start] = weekly_totals.get(week_start, 0) + amount
+        monthly_totals[month_start] = monthly_totals.get(month_start, 0) + amount
+        if payment.service_id:
+            name = service_names.get(payment.service_id, "Unknown Service")
+            service_totals[name] = service_totals.get(name, 0) + amount
+        if payment.staff_id:
+            name = users_by_id.get(payment.staff_id, "Unknown Staff")
+            staff_totals[name] = staff_totals.get(name, 0) + amount
+
+    daily_revenue = [
+        {"date": key, "label": key, "revenue": round(value, 2)}
+        for key, value in sorted(daily_totals.items())
+    ]
+    weekly_revenue = [
+        {"date": key.date().isoformat(), "label": f"Week of {key.strftime('%b %d')}", "revenue": round(value, 2)}
+        for key, value in sorted(weekly_totals.items())
+    ]
+    monthly_revenue = [
+        {"date": key.date().isoformat(), "label": key.strftime("%B %Y"), "revenue": round(value, 2)}
+        for key, value in sorted(monthly_totals.items())
+    ]
+    by_service = [
+        {"serviceName": name, "revenue": round(value, 2), "percentage": round(value / total_revenue * 100, 2) if total_revenue else 0}
+        for name, value in sorted(service_totals.items(), key=lambda item: item[1], reverse=True)
+    ]
+    by_staff = [
+        {"staffName": name, "revenue": round(value, 2), "percentage": round(value / total_revenue * 100, 2) if total_revenue else 0}
+        for name, value in sorted(staff_totals.items(), key=lambda item: item[1], reverse=True)[:5]
+    ]
+    previous_start = start - timedelta(days=window_days)
+    previous_revenue = await session.scalar(
+        select(func.coalesce(func.sum(Payment.amount), 0)).where(
+            Payment.tenant_id == current_user.tenant_id,
+            Payment.status == "success",
+            Payment.created_at >= previous_start,
+            Payment.created_at < start,
+        )
+    )
+    previous_value = float(previous_revenue or 0)
+    growth_percentage = ((total_revenue - previous_value) / previous_value * 100) if previous_value else 0.0
+    average_daily_revenue = total_revenue / max(1, (now.date() - start.date()).days + 1)
+
+    return {
+        "data": {
+            "dailyRevenue": daily_revenue,
+            "weeklyRevenue": weekly_revenue,
+            "monthlyRevenue": monthly_revenue,
+            "byService": by_service,
+            "byStaff": by_staff,
+            "totalRevenue": round(total_revenue, 2),
+            "averageDailyRevenue": round(average_daily_revenue, 2),
+            "growthPercentage": round(growth_percentage, 2),
+            "period": period,
+            "days": window_days,
+        }
+    }
 
 
 @router.get("/owner/dashboard/revenue")
@@ -794,87 +1030,138 @@ async def owner_dashboard_revenue(current_user: User = Depends(get_current_user)
 
 
 @router.get("/owner/dashboard/staff")
+@router.get("/owner/dashboard/staff-performance")
 async def owner_dashboard_staff(current_user: User = Depends(get_current_user), session: AsyncSession = Depends(db_session)):
-    _require_owner(current_user)
+    _require_dashboard_access(current_user)
     now = datetime.now(timezone.utc)
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    previous_month_start = (month_start - timedelta(days=1)).replace(day=1)
+    week_start = now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=now.weekday())
+    week_end = week_start + timedelta(days=7)
 
-    # Get all staff for this tenant (join User for names)
-    staff_result = await session.execute(
-        select(Staff, User).outerjoin(User, User.id == cast(Staff.user_id, PG_UUID)).where(Staff.tenant_id == current_user.tenant_id, Staff.status == "active")
+    staff_rows = (
+        await session.execute(
+            select(Staff, User)
+            .outerjoin(User, cast(User.id, String) == Staff.user_id)
+            .where(Staff.tenant_id == current_user.tenant_id, Staff.status == "active")
+        )
+    ).all()
+    staff_ids = [staff.id for staff, _ in staff_rows]
+    if not staff_ids:
+        return {
+            "data": {
+                "topStaff": [],
+                "averageUtilization": 0.0,
+                "averageSatisfaction": None,
+                "averageAttendance": 0.0,
+            }
+        }
+
+    current_payments = (
+        await session.execute(
+            select(Payment.staff_id, func.sum(Payment.amount))
+            .where(
+                Payment.tenant_id == current_user.tenant_id,
+                Payment.staff_id.in_(staff_ids),
+                Payment.status == "success",
+                Payment.created_at >= month_start,
+                Payment.created_at < (month_start.replace(day=28) + timedelta(days=4)).replace(day=1),
+            )
+            .group_by(Payment.staff_id)
+        )
+    ).all()
+    previous_payments = (
+        await session.execute(
+            select(Payment.staff_id, func.sum(Payment.amount))
+            .where(
+                Payment.tenant_id == current_user.tenant_id,
+                Payment.staff_id.in_(staff_ids),
+                Payment.status == "success",
+                Payment.created_at >= previous_month_start,
+                Payment.created_at < month_start,
+            )
+            .group_by(Payment.staff_id)
+        )
+    ).all()
+    utilization_rows = (
+        await session.execute(
+            select(
+                cast(Appointment.staff_id, PG_UUID),
+                func.coalesce(
+                    func.sum(
+                        func.extract("epoch", Appointment.end_time)
+                        - func.extract("epoch", Appointment.start_time)
+                    ),
+                    0,
+                ),
+            )
+            .where(
+                Appointment.tenant_id == current_user.tenant_id,
+                cast(Appointment.staff_id, PG_UUID).in_(staff_ids),
+                Appointment.start_time >= week_start,
+                Appointment.start_time < week_end,
+                Appointment.status.in_(["scheduled", "confirmed", "in_progress", "completed"]),
+            )
+            .group_by(cast(Appointment.staff_id, PG_UUID))
+        )
+    ).all()
+    attendance_rows = (
+        await session.execute(
+            select(cast(AttendanceRecord.staff_id, PG_UUID), func.count(func.distinct(func.date(AttendanceRecord.date))))
+            .where(
+                AttendanceRecord.tenant_id == current_user.tenant_id,
+                cast(AttendanceRecord.staff_id, PG_UUID).in_(staff_ids),
+                AttendanceRecord.date >= month_start,
+                AttendanceRecord.date < now,
+            )
+            .group_by(cast(AttendanceRecord.staff_id, PG_UUID))
+        )
+    ).all()
+
+    current_revenue_by_staff = {staff_id: float(value or 0) for staff_id, value in current_payments}
+    previous_revenue_by_staff = {staff_id: float(value or 0) for staff_id, value in previous_payments}
+    booked_seconds_by_staff = {staff_id: float(value or 0) for staff_id, value in utilization_rows}
+    attendance_days_by_staff = {staff_id: int(value or 0) for staff_id, value in attendance_rows}
+    weekdays_elapsed = sum(
+        1 for day_offset in range((now.date() - month_start.date()).days + 1)
+        if (month_start.date() + timedelta(days=day_offset)).weekday() < 5
     )
-    staff_rows = staff_result.all()
 
     top_staff = []
-    total_utilization = 0
-    total_satisfaction = 0
-    satisfaction_count = 0
-    total_attendance = 0
-
     for staff, staff_user in staff_rows:
-        # Revenue for this staff this month
-        staff_revenue = await session.scalar(
-            select(func.coalesce(func.sum(Appointment.price), 0)).where(
-                Appointment.tenant_id == current_user.tenant_id,
-                cast(Appointment.staff_id, PG_UUID) == staff.id,
-                Appointment.start_time >= month_start,
-                Appointment.status.in_(["completed", "confirmed", "scheduled"]),
-            )
+        current_revenue = current_revenue_by_staff.get(staff.id, 0.0)
+        previous_revenue = previous_revenue_by_staff.get(staff.id, 0.0)
+        booked_hours = booked_seconds_by_staff.get(staff.id, 0.0) / 3600
+        utilization = min(100.0, booked_hours / 40 * 100)
+        attendance = attendance_days_by_staff.get(staff.id, 0) / weekdays_elapsed * 100 if weekdays_elapsed else 0.0
+        top_staff.append(
+            {
+                "staffId": str(staff.id),
+                "staffName": f"{staff_user.first_name} {staff_user.last_name}".strip() if staff_user else "Unknown Staff",
+                "revenueRank": 0,
+                "revenue": round(current_revenue, 2),
+                "previousPeriodRevenue": round(previous_revenue, 2),
+                "revenueGrowth": round((current_revenue - previous_revenue) / previous_revenue * 100, 2) if previous_revenue else 0.0,
+                "utilizationRate": round(utilization, 2),
+                "satisfactionScore": float(staff.rating) if staff.rating is not None else None,
+                "attendanceRate": round(attendance, 2),
+            }
         )
-        staff_rev = float(staff_revenue) if isinstance(staff_revenue, Decimal) else float(staff_revenue or 0)
 
-        # Appointments count for utilization
-        appt_count = await session.scalar(
-            select(func.count(Appointment.id)).where(
-                Appointment.tenant_id == current_user.tenant_id,
-                cast(Appointment.staff_id, PG_UUID) == staff.id,
-                Appointment.start_time >= month_start,
-            )
-        )
-
-        # Utilization = appointments / available capacity (rough estimate: 200 hours/month = 400 appts of 30 min)
-        utilization = min(100.0, (int(appt_count or 0) / 400.0) * 100.0)
-
-        # Rating as satisfaction
-        satisfaction = float(staff.rating) if staff.rating else None
-        if satisfaction is not None:
-            total_satisfaction += satisfaction
-            satisfaction_count += 1
-
-        # Attendance placeholder
-        attendance = 95.0
-
-        total_utilization += utilization
-        total_attendance += attendance
-
-        staff_name = f"{staff_user.first_name} {staff_user.last_name}" if staff_user else "Unknown Staff"
-
-        top_staff.append({
-            "staffId": str(staff.id),
-            "staffName": staff_name,
-            "revenueRank": 0,
-            "revenue": staff_rev,
-            "revenueGrowth": 0,
-            "utilizationRate": round(utilization, 2),
-            "satisfactionScore": satisfaction,
-            "attendanceRate": attendance,
-        })
-
-    # Sort by revenue and assign rank
-    top_staff.sort(key=lambda x: x["revenue"], reverse=True)
-    for i, s in enumerate(top_staff):
-        s["revenueRank"] = i + 1
-
-    staff_count = len(staff_rows)
-    avg_utilization = total_utilization / staff_count if staff_count > 0 else 0.0
-    avg_satisfaction = total_satisfaction / satisfaction_count if satisfaction_count > 0 else None
-    avg_attendance = total_attendance / staff_count if staff_count > 0 else 0.0
+    top_staff.sort(key=lambda item: item["revenue"], reverse=True)
+    for rank, staff_data in enumerate(top_staff, start=1):
+        staff_data["revenueRank"] = rank
+    top_five = top_staff[:5]
+    average_utilization = sum(item["utilizationRate"] for item in top_staff) / len(top_staff)
+    rated = [float(staff.rating) for staff, _ in staff_rows if staff.rating is not None]
+    average_satisfaction = sum(rated) / len(rated) if rated else None
+    average_attendance = sum(item["attendanceRate"] for item in top_staff) / len(top_staff)
 
     return {
         "data": {
-            "topStaff": top_staff,
-            "averageUtilization": round(avg_utilization, 2),
-            "averageSatisfaction": avg_satisfaction,
-            "averageAttendance": round(avg_attendance, 2),
+            "topStaff": top_five,
+            "averageUtilization": round(average_utilization, 2),
+            "averageSatisfaction": round(average_satisfaction, 2) if average_satisfaction is not None else None,
+            "averageAttendance": round(average_attendance, 2),
         }
     }

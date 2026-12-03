@@ -75,10 +75,11 @@ export interface DashboardMetrics {
   pendingPayments: {
     count: number
     totalAmount: number
+    oldestDate?: string | null
   }
   inventoryStatus: {
-    lowStockCount: number | null
-    expiringCount: number | null
+    lowStockCount: number
+    expiringCount: number
   }
 }
 

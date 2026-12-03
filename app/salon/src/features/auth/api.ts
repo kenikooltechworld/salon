@@ -6,7 +6,7 @@ export const authApi = {
   updateMe: (payload: Partial<Pick<User, "first_name" | "last_name" | "phone">>) => apiClient.put<MeResponse>("/auth/me", payload),
   getSettings: () => apiClient.get<SettingsResponse>("/settings"),
   updateSettings: (payload: TenantSettingsUpdate) => apiClient.put<SettingsResponse>("/settings", payload),
-  dashboardMetrics: () => apiClient.get<DashboardMetrics>("/owner/dashboard/metrics"),
+  dashboardMetrics: () => apiClient.get<{ data: DashboardMetrics }>("/owner/dashboard/metrics"),
   dashboardPendingActions: () => apiClient.get<DashboardPendingActions>("/owner/dashboard/pending-actions"),
   logout: () => apiClient.post("/auth/logout"),
 };

@@ -17,9 +17,9 @@ import BookingCreatePage from "@/pages/bookings/BookingCreatePage";
 import BookingDetailPage from "@/pages/bookings/BookingDetailPage";
 import BookingConfirmationPage from "@/pages/bookings/BookingConfirmationPage";
 import PaystackCallbackPage from "@/pages/bookings/PaystackCallbackPage";
-import DashboardPage from "@/pages/DashboardPage";
 import ForgotPasswordPage from "@/pages/ForgotPasswordPage";
 import HomePage from "@/pages/Home";
+import InventoryPage from "@/pages/InventoryPage";
 import FeaturesPage from "@/pages/Features";
 import AboutPage from "@/pages/About";
 import PricingPage from "@/pages/Pricing";
@@ -32,7 +32,6 @@ import ProfilePage from "@/pages/ProfilePage";
 import RegisterPage from "@/pages/RegisterPage";
 import RegisterSuccessPage from "@/pages/RegisterSuccessPage";
 import ResetPasswordPage from "@/pages/ResetPasswordPage";
-import RevenueDashboardPage from "@/features/revenue/RevenueDashboardPage";
 import ServicesPage from "@/pages/services/ServicesPage";
 import ServiceDetailPage from "@/pages/services/ServiceDetailPage";
 import ServiceAddonsPage from "@/pages/services/ServiceAddonsPage";
@@ -74,7 +73,7 @@ function RoleRoute({ roles, children }: { roles: string[]; children: React.React
   const user = useAuthStore((s) => s.user);
   const role = (user?.role || "").toLowerCase();
   if (!user) return <Navigate to="/auth/login" replace />;
-  if (roles.length > 0 && !roles.map((r) => r.toLowerCase()).includes(role)) return <Navigate to="/dashboard" replace />;
+  if (roles.length > 0 && !roles.map((r) => r.toLowerCase()).includes(role)) return <Navigate to="/" replace />;
   return <>{children}</>;
 }
 
@@ -131,8 +130,7 @@ export default function App() {
           <Route path="/verify-email" element={<Navigate to="/auth/verify" replace />} />
 
           <Route element={<Protected><DashboardLayout /></Protected>}>
-            <Route path="/dashboard" element={<DashboardPage />} />
-            <Route path="/revenue" element={<RoleRoute roles={["owner","admin"]}><RevenueDashboardPage /></RoleRoute>} />
+            <Route path="/inventory" element={<RoleRoute roles={["owner","admin","manager"]}><InventoryPage /></RoleRoute>} />
             <Route path="/services" element={<RoleRoute roles={["owner","admin","manager","staff"]}><ServicesPage /></RoleRoute>} />
             <Route path="/services/addons" element={<RoleRoute roles={["owner","admin","manager","staff"]}><ServiceAddonsPage /></RoleRoute>} />
             <Route path="/services/packages" element={<RoleRoute roles={["owner","admin","manager","staff"]}><ServicePackagesPage /></RoleRoute>} />
