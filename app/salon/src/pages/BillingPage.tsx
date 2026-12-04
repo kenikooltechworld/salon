@@ -173,7 +173,7 @@ export default function BillingPage() {
 
                 {subscription ? (
                   <>
-                    <Grid templateColumns={{ base: "1fr", sm: "repeat(2, 1fr)", lg: "repeat(4, 1fr)" }} gap="4">
+                    <Grid templateColumns={{ base: "1fr", sm: "repeat(2, 1fr)", lg: "repeat(3, 1fr)" }} gap="4">
                       <Box p="4" rounded="xl" bg="bg.subtle">
                         <Text color="fg.muted" fontSize="sm">Plan</Text>
                         <Text fontWeight="semibold" mt="1">{subscription.plan.name}</Text>
@@ -192,15 +192,11 @@ export default function BillingPage() {
                           {formatDate(subscription.is_trial ? subscription.trial_end : isCancelled ? subscription.current_period_end : subscription.next_billing_date)}
                         </Text>
                       </Box>
-                      <Box p="4" rounded="xl" bg="bg.subtle">
-                        <Text color="fg.muted" fontSize="sm">Payment provider</Text>
-                        <Text fontWeight="semibold" mt="1">Paystack</Text>
-                      </Box>
                     </Grid>
                     {subscription.pending_checkout && (
                       <Alert.Root status="info" rounded="xl">
                         <Alert.Indicator />
-                        <Alert.Title>Checkout started. Your subscription updates after Paystack confirms payment.</Alert.Title>
+                        <Alert.Title>Checkout started. Your subscription will update once payment is confirmed.</Alert.Title>
                       </Alert.Root>
                     )}
                     {isCancelled && (
@@ -215,7 +211,7 @@ export default function BillingPage() {
                       <Alert.Root status="warning" rounded="xl">
                         <Alert.Indicator />
                         <Alert.Title>
-                          We couldn’t confirm your latest payment. Review your payment with Paystack to avoid an interruption.
+                          We couldn’t confirm your latest payment. Review your payment details to avoid an interruption.
                         </Alert.Title>
                       </Alert.Root>
                     )}
@@ -261,7 +257,7 @@ export default function BillingPage() {
           <Flex justify="space-between" align={{ base: "stretch", md: "end" }} gap="4" direction={{ base: "column", md: "row" }}>
             <Box>
               <Heading size="lg">Choose a plan</Heading>
-              <Text color="fg.muted" mt="1">Choose your billing period. Payments are completed through Paystack.</Text>
+              <Text color="fg.muted" mt="1">Choose a billing period. Payment is securely completed at checkout.</Text>
             </Box>
             <HStack
               p="1"
@@ -329,7 +325,7 @@ export default function BillingPage() {
                     ? "Unavailable"
                     : isActive
                       ? "Change plan"
-                      : "Continue with Paystack";
+                      : "Continue to checkout";
 
                 return (
                   <Card.Root
@@ -442,7 +438,7 @@ export default function BillingPage() {
           <Dialog.Positioner>
             <Dialog.Content>
               <Dialog.Header>
-                <Dialog.Title>Continue to Paystack?</Dialog.Title>
+                <Dialog.Title>Continue to checkout?</Dialog.Title>
               </Dialog.Header>
               <Dialog.Body>
                 <Stack gap="4">
@@ -463,7 +459,7 @@ export default function BillingPage() {
                     </Box>
                   )}
                   <Text fontSize="sm" color="fg.muted">
-                    You’ll be redirected to Paystack to authorize payment. Your subscription changes only after Paystack confirms it.
+                    You’ll be redirected to securely authorize payment. Your subscription changes only after payment is confirmed.
                   </Text>
                 </Stack>
               </Dialog.Body>
@@ -482,7 +478,7 @@ export default function BillingPage() {
                     else subscribeMutation.mutate(payload);
                   }}
                 >
-                  Continue with Paystack
+                  Continue to checkout
                 </Button>
               </Dialog.Footer>
             </Dialog.Content>
@@ -504,7 +500,7 @@ export default function BillingPage() {
                     <Text as="span" fontWeight="semibold">{formatDate(subscription?.current_period_end)}</Text>.
                   </Text>
                   <Text color="fg.muted" fontSize="sm">
-                    Paystack will be asked to disable future recurring charges. You can continue using your plan until the date above.
+                    Future recurring charges will be disabled. You can continue using your plan until the date above.
                   </Text>
                 </Stack>
               </Dialog.Body>

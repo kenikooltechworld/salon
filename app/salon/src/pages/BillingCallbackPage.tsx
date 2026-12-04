@@ -23,7 +23,7 @@ export default function BillingCallbackPage() {
         <Spinner />
         <Heading size="md">Confirming your subscription</Heading>
         <Text color="fg.muted">
-          Paystack has returned you to Kenikool. We’ll update your subscription when the payment confirmation arrives.
+          You’ve returned to Kenikool. We’ll update your subscription when payment confirmation arrives.
         </Text>
         {reference && <Text fontSize="sm" fontFamily="mono">Reference: {reference}</Text>}
         <Button onClick={() => navigate("/billing", { replace: true })}>Return to billing</Button>
