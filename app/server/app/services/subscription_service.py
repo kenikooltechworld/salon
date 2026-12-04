@@ -127,6 +127,39 @@ class SubscriptionService:
         return count
 
     @staticmethod
+    async def process_expired_paid_subscriptions(session: AsyncSession) -> int:
+        """Downgrade cancelled subscriptions once their paid access period ends."""
+        now = datetime.now(timezone.utc)
+        result = await session.execute(
+            select(Subscription)
+            .where(Subscription.is_trial.is_(False))
+            .where(Subscription.subscription_status.in_(["non_renewing", "cancelled"]))
+            .where(Subscription.status.in_(["active", "cancelled", "past_due"]))
+            .where(Subscription.current_period_end < now)
+        )
+        expired_subscriptions = result.scalars().all()
+        if not expired_subscriptions:
+            return 0
+
+        free_plan = await SubscriptionService._ensure_free_plan(session, trial_days=0)
+        count = 0
+        for subscription in expired_subscriptions:
+            subscription.status = "expired"
+            subscription.subscription_status = "expired"
+            subscription.auto_renew = False
+            subscription.pricing_plan_id = free_plan.id
+
+            tenant_result = await session.execute(select(Tenant).where(Tenant.id == subscription.tenant_id))
+            tenant = tenant_result.scalar_one_or_none()
+            if tenant is not None:
+                tenant.subscription_tier = "free"
+            count += 1
+
+        await session.flush()
+        logger.info("Downgraded %d expired paid subscription(s) to Free", count)
+        return count
+
+    @staticmethod
     async def process_expired_trial(session: AsyncSession, tenant_id) -> bool:
         """Check a single tenant's trial status and downgrade to Free if expired.
 

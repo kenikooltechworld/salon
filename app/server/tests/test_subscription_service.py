@@ -146,3 +146,49 @@ async def test_process_expired_trials_none(session):
     untouched = refreshed.scalar_one()
     assert untouched.status == "trial"
     assert untouched.is_trial is True
+
+
+@pytest.mark.asyncio
+async def test_process_expired_paid_subscriptions(session):
+    """Cancelled paid access should downgrade after the current period ends."""
+    tenant = await _create_tenant(session)
+    free_plan = await _get_free_plan(session)
+    paid_plan = PricingPlan(
+        name=f"Paid-{uuid.uuid4().hex[:8]}",
+        tier_level=10,
+        monthly_price=1000,
+        yearly_price=10000,
+        currency="NGN",
+        features={},
+        trial_days=0,
+        is_trial_plan=False,
+        is_active=True,
+        is_featured=False,
+    )
+    session.add(paid_plan)
+    await session.flush()
+
+    now = datetime.now(timezone.utc)
+    subscription = Subscription(
+        tenant_id=tenant.id,
+        pricing_plan_id=paid_plan.id,
+        billing_cycle="monthly",
+        current_period_start=now - timedelta(days=60),
+        current_period_end=now - timedelta(days=1),
+        next_billing_date=now - timedelta(days=1),
+        is_trial=False,
+        status="cancelled",
+        subscription_status="non_renewing",
+        auto_renew=False,
+    )
+    tenant.subscription_tier = "paid"
+    session.add(subscription)
+    await session.flush()
+
+    count = await SubscriptionService.process_expired_paid_subscriptions(session)
+
+    assert count == 1
+    assert subscription.status == "expired"
+    assert subscription.subscription_status == "expired"
+    assert subscription.pricing_plan_id == free_plan.id
+    assert tenant.subscription_tier == "free"

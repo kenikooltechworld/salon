@@ -123,17 +123,3 @@ class TenantSettingsSchema(BaseModel):
             raise ValueError("Color must be #RRGGBB")
         int(value[1:], 16)
         return value.upper()
-
-
-class BillingSubscribeRequest(BaseModel):
-    pricing_plan_id: str = Field(min_length=1, max_length=64)
-    billing_cycle: Literal["monthly", "yearly"] = "monthly"
-
-
-class BillingCancelRequest(BaseModel):
-    immediate: bool = False
-
-
-class BillingChangeCycleRequest(BaseModel):
-    billing_cycle: Literal["monthly", "yearly"]
-    pricing_plan_id: Optional[str] = Field(default=None, max_length=64)

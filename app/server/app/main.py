@@ -43,9 +43,10 @@ async def run_trial_expiry_check() -> None:
     try:
         async with factory() as session:
             downgraded = await SubscriptionService.process_expired_trials(session)
+            downgraded += await SubscriptionService.process_expired_paid_subscriptions(session)
             await session.commit()
             if downgraded:
-                logger.info("Trial expiry job downgraded %d subscription(s)", downgraded)
+                logger.info("Subscription expiry job downgraded %d subscription(s)", downgraded)
     except Exception:
         logger.exception("Trial expiry job failed")
 
@@ -72,7 +73,7 @@ async def lifespan(app: FastAPI):
         replace_existing=True,
     )
     scheduler.start()
-    logger.info("APScheduler started: appointment reminders every 15 minutes, trial expiry check daily at 00:05 UTC")
+    logger.info("APScheduler started: appointment reminders every 15 minutes, subscription expiry check daily at 00:05 UTC")
     try:
         yield
     finally:

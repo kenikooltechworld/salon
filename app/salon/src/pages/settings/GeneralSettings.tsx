@@ -14,12 +14,14 @@ import {
   useUpdateTenantSettings,
   type TenantSettingsData,
 } from "@/features/settings";
+import { useBillingSubscription } from "@/features/billing";
 import { COUNTRIES, validatePhone } from "@/lib/constants/countries";
 import { validateEmail } from "@/lib/utils/auth-validation";
 
 export default function GeneralSettings() {
   const navigate = useNavigate();
   const { data, isLoading } = useTenantSettings();
+  const { data: billingData } = useBillingSubscription();
   const update = useUpdateTenantSettings();
   const reset = useResetTenantSettings();
   const [settings, setSettings] = useState<TenantSettingsData>(DEFAULT_TENANT_SETTINGS);
@@ -61,9 +63,10 @@ export default function GeneralSettings() {
 
   if (isLoading) return <Container maxW="6xl" py="6"><Stack gap="4"><Skeleton h="10" /><Skeleton h="40" /><Skeleton h="60" /></Stack></Container>;
 
-  const status = settings.status || "";
-  const plan = settings.plan_name || settings.subscription_tier || "";
-  const billingCycle = settings.billing_cycle || (settings.subscription_tier === "trial" ? "trial" : "monthly");
+  const subscription = billingData?.subscription;
+  const status = subscription?.subscription_status || settings.status || "";
+  const plan = subscription?.plan.name || settings.subscription_tier || "";
+  const billingCycle = subscription?.billing_cycle || (settings.subscription_tier === "trial" ? "trial" : "—");
 
   return (
     <Container maxW="6xl" py="6"><Stack gap="6">

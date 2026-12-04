@@ -22,7 +22,7 @@ export default function ChangePasswordPage() {
     let msg = "";
     if (name === "currentPassword") msg = !value ? "Current password is required" : "";
     if (name === "newPassword") msg = !value ? "New password is required" : validatePassword(value) || (value === currentPassword ? "New password must be different from current password" : "");
-    if (name === "confirmPassword") msg = !value ? "Please confirm your new password" : value !== newPassword ? "New passwords do not match" : "";
+    if (name === "confirmPassword") msg = !value ? "Please confirm your new password" : value !== newPassword ? "Passwords do not match" : "";
     setErrors((p) => { const n = { ...p }; if (msg) n[name] = msg; else delete n[name]; return n; });
   };
 
@@ -36,7 +36,7 @@ export default function ChangePasswordPage() {
     else if (pwErr) next.newPassword = pwErr;
     else if (newPassword === currentPassword) next.newPassword = "New password must be different from current password";
     if (!confirmPassword) next.confirmPassword = "Please confirm your new password";
-    else if (confirmPassword !== newPassword) next.confirmPassword = "New passwords do not match";
+    else if (confirmPassword !== newPassword) next.confirmPassword = "Passwords do not match";
     if (Object.keys(next).length) { setErrors(next); setError("Please fix the highlighted fields."); return; }
     setIsLoading(true);
     try {

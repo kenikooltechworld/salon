@@ -1,4 +1,4 @@
-﻿import { create } from "zustand";
+﻿import { createStore } from "@/lib/store";
 import type { TenantSettingsData } from "./types";
 import { normalizeTenantSettings } from "./service";
 
@@ -7,7 +7,11 @@ interface SettingsStore {
   setSettings: (settings: TenantSettingsData | null) => void;
 }
 
-export const useSettingsStore = create<SettingsStore>((set) => ({
-  settings: null,
-  setSettings: (settings) => set({ settings: settings ? normalizeTenantSettings(settings) : null }),
-}));
+export const useSettingsStore = createStore(
+  "settings-store",
+  (set) => ({
+    settings: null,
+    setSettings: (settings: TenantSettingsData | null) => set({ settings: settings ? normalizeTenantSettings(settings) : null }),
+  }),
+  { persist: true }
+);

@@ -193,33 +193,35 @@
 
 ## 2. BACKEND API ROUTES — Complete Spec
 
-### 2.1 POST `/api/v1/settings/billing/subscribe`
+Billing and subscription data is owned by the `PricingPlan` and `Subscription` records, not salon settings. Plan listing is public; subscription details and mutations require an owner/admin session.
+
+### 2.1 GET `/api/v1/billing/plans`
+
+Returns active plans, prices, feature data, and available billing cycles.
+
+### 2.2 GET `/api/v1/billing/subscription`
+
+Returns the current subscription with its plan, status, cycle, dates, payment summary, and any pending checkout.
+
+### 2.3 POST `/api/v1/billing/subscribe`
 
 **Request:** `{ "pricing_plan_id": "uuid", "billing_cycle": "monthly|yearly" }`
 
-**Response:** `{ "authorization_url": "...", "reference": "...", "plan_code": "..." }`
+**Response:** `{ "data": { "authorization_url": "...", "reference": "...", "plan_code": "..." } }`
 
-**Errors:** 400, 404, 502
+Payment confirmation and subscription activation are handled by Paystack webhooks, not by the browser return.
 
-### 2.2 POST `/api/v1/settings/billing/cancel`
+### 2.4 POST `/api/v1/billing/cancel`
 
 **Request:** `{ "immediate": false }`
 
-**Response:** `{ "status": "cancelled", "access_until": "...", "message": "..." }`
+Scheduled cancellation disables renewal and preserves access through the current period.
 
-### 2.3 POST `/api/v1/settings/billing/change-cycle`
+### 2.5 POST `/api/v1/billing/change-cycle`
 
 **Request:** `{ "billing_cycle": "monthly|yearly", "pricing_plan_id": "uuid" }`
 
-**Response:** `{ "status": "updated", "new_cycle": "...", "next_billing_date": "...", "prorated_amount": ..., "next_invoice_date": "..." }`
-
-### 2.4 GET `/api/v1/settings/billing/plans`
-
-**Response:** All active pricing plans with full feature arrays, prices, trial_days.
-
-### 2.5 GET `/api/v1/settings/billing/subscription`
-
-**Response:** Current tenant subscription with plan details, status, dates.
+Returns a Paystack checkout URL. The current subscription changes only after webhook confirmation.
 
 ---
 
@@ -231,13 +233,14 @@
 
 | Event | Action |
 |-------|--------|
-| `subscription.create` | Create local subscription: `status=active`, `subscription_status=active`, store codes, `next_payment_date` |
-| `invoice.create` | Log upcoming charge; optional reminder email |
-| `invoice.payment_failed` | Set `status=past_due`, `failed_payment_count++`; dunning email + in-app banner |
-| `invoice.update` (success) | Set `status=active`, update dates, extend period |
+| `subscription.create` | Upsert the tenant's subscription, activate the selected plan, and store Paystack identifiers |
+| `invoice.create` | Accept the event for future upcoming-charge notifications |
+| `invoice.payment_failed` | Set `status=past_due`, record the failed invoice, and increment the failure count once |
+| `invoice.update` (success) | Set `status=active`, update dates, and extend the period once per invoice |
 | `subscription.not_renew` | Set `subscription_status=non_renewing`; keep access until period end |
-| `subscription.disable` | Set `status=cancelled`; downgrade to Free if period end passed |
-| `charge.success` | If linked to subscription, treat as `invoice.update` success |
+| `subscription.disable` | Mark the subscription cancelled; the expiry job downgrades the tenant after access ends |
+
+Subscription webhook events are processed independently from booking `Payment` records.
 
 ---
 

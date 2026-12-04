@@ -6,6 +6,7 @@ from app.api.v1.routes import attendance as attendance_routes
 from app.api.v1.routes import availability as availability_routes
 from app.api.v1.routes import appointments as appointment_routes
 from app.api.v1.routes import auth as auth_routes
+from app.api.v1.routes import billing as billing_routes
 from app.api.v1.routes import customers as customer_routes
 from app.api.v1.routes import customer_preferences as customer_preference_routes
 from app.api.v1.routes import goals as goals_routes
@@ -42,6 +43,7 @@ api_router.include_router(registration_routes.router)
 api_router.include_router(auth_routes.router)
 api_router.include_router(tenant_routes.router)
 api_router.include_router(settings_routes.router)
+api_router.include_router(billing_routes.router)
 api_router.include_router(media_routes.router)
 api_router.include_router(notification_routes.router)
 api_router.include_router(notification_preference_routes.router)

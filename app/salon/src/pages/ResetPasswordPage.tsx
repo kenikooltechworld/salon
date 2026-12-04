@@ -24,7 +24,7 @@ export default function ResetPasswordPage() {
     if (name === "email") return !value.trim() ? "Email is required" : !validateEmail(value) ? "Enter a valid email address" : "";
     if (name === "code") return !value ? "Reset code is required" : !validateCode6(value) ? "Code must be 6 digits" : "";
     if (name === "password") return !value ? "Password is required" : validatePassword(value) || "";
-    if (name === "confirmPassword") return !value ? "Please confirm your password" : value !== password ? "Passwords do not match" : "";
+    if (name === "confirmPassword") return !value ? "Please confirm your new password" : value !== password ? "Passwords do not match" : "";
     return "";
   };
 

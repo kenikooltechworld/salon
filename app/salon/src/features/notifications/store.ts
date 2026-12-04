@@ -1,4 +1,4 @@
-import { create } from "zustand";
+import { createStore } from "@/lib/store";
 import { api } from "@/lib/api";
 import { acquireSocket, releaseSocket } from "@/lib/socket";
 
@@ -69,7 +69,9 @@ export function matchesFilters(n: NotificationItem, filters: NotificationFilters
   return !t.startsWith("service") && !t.startsWith("appointment") && !t.startsWith("commission");
 }
 
-export const useNotificationStore = create<NotificationState>((set, get) => ({
+export const useNotificationStore = createStore(
+  "notifications-store",
+  (set, get) => ({
   items: [],
   unreadCount: 0,
   total: 0,
@@ -201,4 +203,6 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
     releaseSocket();
     set({ connected: false });
   },
-}));
+}),
+{ persist: false }
+);

@@ -1,13 +1,12 @@
 ﻿import { Box, Card, Container, Heading, HStack, SimpleGrid, Text, VStack } from "@chakra-ui/react";
 import { useNavigate } from "react-router-dom";
-import { LuBell, LuCreditCard, LuDollarSign, LuMail, LuMapPin, LuPackage, LuSettings, LuTrendingUp } from "react-icons/lu";
+import { LuBell, LuDollarSign, LuMail, LuMapPin, LuPackage, LuSettings, LuTrendingUp } from "react-icons/lu";
 
 const cards = [
   { id: "general", title: "General Settings", description: "Basic business information, hours, and branding", icon: LuSettings, path: "/settings/general" },
   { id: "commission", title: "Commission Settings", description: "Staff commission rules and financial settings", icon: LuDollarSign, path: "/settings/commission" },
   { id: "financial", title: "Financial Settings", description: "Balance enforcement, refunds, payment policies, and account setup", icon: LuTrendingUp, path: "/settings/financial" },
   { id: "operational", title: "Operational Settings", description: "Resources, inventory, and operational management", icon: LuPackage, path: "/settings/operational" },
-  { id: "billing", title: "Billing & Subscription", description: "Plans, subscriptions, and billing management", icon: LuCreditCard, path: "/settings/billing" },
   { id: "notifications", title: "Notification Preferences", description: "Email, SMS, and push notification settings", icon: LuBell, path: "/settings/notifications" },
   { id: "email-templates", title: "Email Templates", description: "Customize customer welcome and notification emails", icon: LuMail, path: "/settings/email-templates" },
   { id: "locations", title: "Locations", description: "Manage salon locations for bookings and resources", icon: LuMapPin, path: "/settings/locations" },

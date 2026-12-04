@@ -21,7 +21,7 @@ export default function ChangePasswordRequiredPage() {
   const setFieldError = (name: string, value: string) => {
     let msg = "";
     if (name === "newPassword") msg = !value ? "Password is required" : validatePassword(value) || "";
-    if (name === "confirmPassword") msg = !value ? "Please confirm your password" : value !== newPassword ? "Passwords do not match" : "";
+    if (name === "confirmPassword") msg = !value ? "Please confirm your new password" : value !== newPassword ? "Passwords do not match" : "";
     setErrors((p) => { const n = { ...p }; if (msg) n[name] = msg; else delete n[name]; return n; });
   };
 
@@ -31,7 +31,7 @@ export default function ChangePasswordRequiredPage() {
     const next: Record<string, string> = {};
     const pwErr = validatePassword(newPassword);
     if (!newPassword) next.newPassword = "Password is required"; else if (pwErr) next.newPassword = pwErr;
-    if (!confirmPassword) next.confirmPassword = "Please confirm your password"; else if (confirmPassword !== newPassword) next.confirmPassword = "Passwords do not match";
+    if (!confirmPassword) next.confirmPassword = "Please confirm your new password"; else if (confirmPassword !== newPassword) next.confirmPassword = "Passwords do not match";
     if (Object.keys(next).length) { setErrors(next); setError("Please fix the highlighted fields."); return; }
     setIsLoading(true);
     try {

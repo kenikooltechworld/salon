@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
 import { Avatar, Box, Flex, HStack, IconButton, Menu, Portal, Splitter, Text, useBreakpointValue } from "@chakra-ui/react";
-import { LuLayoutDashboard, LuUsers, LuScissors, LuUser, LuMenu as LuMenuIcon, LuSettings, LuLogOut, LuCalendarDays, LuUserCog } from "react-icons/lu";
+import { LuLayoutDashboard, LuUsers, LuScissors, LuUser, LuMenu as LuMenuIcon, LuSettings, LuLogOut, LuCalendarDays, LuUserCog, LuCreditCard } from "react-icons/lu";
 import { authService, useAuthStore } from "@/features/auth";
 import { useTenantSettings } from "@/features/settings";
 import { ColorModeButton } from "@/components/ui/color-mode";
@@ -18,6 +18,7 @@ const baseItems: (SidebarItem & { roles?: string[] })[] = [
   { icon: LuUsers, label: "Customers", to: "/customers", roles: ["owner", "admin", "manager", "staff"] },
   { icon: LuUserCog, label: "Staff", to: "/staff", roles: ["owner", "admin", "manager"] },
   { icon: LuUser, label: "Profile", to: "/profile" },
+  { icon: LuCreditCard, label: "Billing", to: "/billing", roles: ["owner", "admin"] },
   { icon: LuSettings, label: "Settings", to: "/settings", roles: ["owner", "admin"] },
 ];
 
@@ -123,4 +124,3 @@ export function DashboardLayout() {
 }
 
 export default DashboardLayout;
-

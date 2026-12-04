@@ -1,12 +1,5 @@
-﻿import { apiClient, TIMEOUTS } from "@/lib/api";
+import { apiClient, TIMEOUTS } from "@/lib/api";
 import type { 
-  BillingPlansResponse,
-  BillingCancelRequest,
-  BillingCancelResponse,
-  BillingChangeCycleRequest,
-  BillingChangeCycleResponse,
-  BillingSubscribeRequest,
-  BillingSubscribeResponse,
   CommissionSettingsData, 
   CommissionSettingsResponse, 
   FinancialSettingsData, 
@@ -41,8 +34,4 @@ export const settingsApi = {
     ),
   listPaystackBanks: () =>
     apiClient.get<Array<{ id: number; name: string; code: string; slug: string }>>("/paystack/banks"),
-  getBillingPlans: () => apiClient.get<BillingPlansResponse>("/billing/plans"),
-  subscribeBilling: (payload: BillingSubscribeRequest) => apiClient.post<BillingSubscribeResponse>("/billing/subscribe", payload),
-  cancelSubscription: (payload: BillingCancelRequest) => apiClient.post<BillingCancelResponse>("/billing/cancel", payload),
-  changeBillingCycle: (payload: BillingChangeCycleRequest) => apiClient.post<BillingChangeCycleResponse>("/billing/change-cycle", payload),
 };

@@ -6,8 +6,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.lib.subdomain import generate_unique_subdomain, slugify_subdomain
-from app.models.pricing_plan import PricingPlan
-from app.models.subscription import Subscription
 from app.models.tenant import Tenant
 from app.models.tenant_subdomain_alias import TenantSubdomainAlias
 from app.schemas.tenant_settings import (
@@ -35,42 +33,11 @@ def _subdomain_url(tenant: Tenant) -> str:
     return f"https://{tenant.subdomain}.{domain}"
 
 
-def _subscription_payload(tenant: Tenant, subscription: Subscription | None = None) -> dict[str, Any]:
-    tier = tenant.subscription_tier or "trial"
-    status = tenant.status or "active"
-    billing_cycle = "monthly" if tier != "trial" else "trial"
-    # Base payload from tenant + subscription data
-    payload = {
-        "plan_name": tier.capitalize(),
-        "plan_tier": {"trial": 0, "starter": 1, "professional": 2, "enterprise": 3, "basic": 1, "pro": 2}.get(tier, 0),
-        "billing_cycle": billing_cycle,
-        "status": status,
-        "subscription_status": status,
-        "trial_end": None,
-        "next_billing_date": None,
-        "current_period_end": None,
-        "is_trial": tier == "trial",
-    }
-    if subscription:
-        payload.update({
-            "billing_cycle": subscription.billing_cycle or payload["billing_cycle"],
-            "status": subscription.status or payload["status"],
-            "subscription_status": subscription.subscription_status or payload["subscription_status"],
-            "trial_end": subscription.trial_end.isoformat() if subscription.trial_end else None,
-            "next_billing_date": subscription.next_billing_date.isoformat() if subscription.next_billing_date else None,
-            "current_period_end": subscription.current_period_end.isoformat() if subscription.current_period_end else None,
-            "is_trial": bool(subscription.is_trial),
-        })
-    return payload
-
-
 async def tenant_settings_payload_async(session: AsyncSession, tenant: Tenant) -> dict[str, Any]:
-    result = await session.execute(select(Subscription).where(Subscription.tenant_id == tenant.id))
-    subscription = result.scalar_one_or_none()
-    return tenant_settings_payload(tenant, subscription=subscription)
+    return tenant_settings_payload(tenant)
 
 
-def tenant_settings_payload(tenant: Tenant, subscription: Subscription | None = None) -> dict[str, Any]:
+def tenant_settings_payload(tenant: Tenant) -> dict[str, Any]:
     stored = dict(tenant.settings or {})
     merged = {**DEFAULT_SETTINGS, **stored}
     merged.update({
@@ -84,7 +51,6 @@ def tenant_settings_payload(tenant: Tenant, subscription: Subscription | None = 
     })
     schema = TenantSettingsSchema(**merged)
     data = schema.model_dump()
-    sub = _subscription_payload(tenant, subscription=subscription)
     data.update({
         "tenant_id": str(tenant.id),
         "tenant_name": tenant.name,
@@ -94,7 +60,6 @@ def tenant_settings_payload(tenant: Tenant, subscription: Subscription | None = 
         "subscription_tier": tenant.subscription_tier,
         "status": tenant.status,
         "is_published": tenant.is_published,
-        **sub,
     })
     return {"data": data}
 

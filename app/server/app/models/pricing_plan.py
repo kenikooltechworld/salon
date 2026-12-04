@@ -26,3 +26,5 @@ class PricingPlan(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, index=True)
     is_featured: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     paystack_plan_code: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    monthly_paystack_plan_code: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    yearly_paystack_plan_code: Mapped[str | None] = mapped_column(String(128), nullable=True)

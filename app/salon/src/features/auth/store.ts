@@ -1,4 +1,4 @@
-import { create } from "zustand";
+import { createStore } from "@/lib/store";
 import type { AuthState, Tenant, User } from "./types";
 
 interface AuthStore extends AuthState {
@@ -15,10 +15,15 @@ const initialState: AuthState = {
   initialized: false,
 };
 
-export const useAuthStore = create<AuthStore>((set) => ({
-  ...initialState,
-  setSession: (user, tenant) => set({ user, tenant, isAuthenticated: !!user, initialized: true }),
-  clearSession: () => set({ user: null, tenant: null, isAuthenticated: false, initialized: true }),
-  setInitialized: (initialized) => set({ initialized }),
-  reset: () => set(initialState),
-}));
+export const useAuthStore = createStore(
+  "auth-store",
+  (set) => ({
+    ...initialState,
+    setSession: (user: User | null, tenant: Tenant | null) =>
+      set({ user, tenant, isAuthenticated: !!user, initialized: true }),
+    clearSession: () => set({ user: null, tenant: null, isAuthenticated: false, initialized: true }),
+    setInitialized: (initialized: boolean) => set({ initialized }),
+    reset: () => set(initialState),
+  }),
+  { persist: true }
+);

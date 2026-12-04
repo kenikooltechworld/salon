@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link as RouterLink, useNavigate } from "react-router-dom";
-import { Alert, AlertIcon, Badge, Box, Button, Card, Container, Grid, Heading, HStack, Spinner, Text, VStack } from "@chakra-ui/react";
+import { Alert, Badge, Box, Button, Card, Container, Grid, Heading, HStack, Spinner, Text, VStack } from "@chakra-ui/react";
 import { CheckCircleIcon } from "@/components/icons";
 import { formatNaira } from "@/components/ui/naira";
-import { apiClient } from "@/lib/api";
-import type { BillingPlan } from "@/features/settings/types";
-import { useTenantSettings } from "@/features/settings";
+import { billingApi, type BillingPlan } from "@/features/billing";
+import { useBillingSubscription } from "@/features/billing";
 
 export const PricingQueryKey = "billing/plans";
 
@@ -14,7 +13,7 @@ export function useBillingPlans() {
   return useQuery({
     queryKey: [PricingQueryKey],
     queryFn: async () => {
-      const res = await apiClient.get("/settings/billing/plans");
+      const res = await billingApi.getPlans();
       return res.data.data.plans;
     },
     staleTime: 5 * 60 * 1000,
@@ -22,16 +21,22 @@ export function useBillingPlans() {
   });
 }
 
+function getPlanFeatures(features: BillingPlan["features"]): string[] {
+  if (Array.isArray(features)) return features;
+  return Object.entries(features).map(([key, value]) => `${key.replaceAll("_", " ")}: ${String(value)}`);
+}
+
 export default function Pricing() {
   const navigate = useNavigate();
   const { data: plans, isLoading, isError } = useBillingPlans();
-  const { data: tenantSettings } = useTenantSettings();
+  const { data: billingData } = useBillingSubscription();
   const [isAnnual, setIsAnnual] = useState(false);
+  const subscription = billingData?.subscription;
 
   // Determine if user is on trial or has active subscription
-  const isTrial = tenantSettings?.is_trial === true;
-  const isSubscribed = tenantSettings?.subscription_status === "active" || tenantSettings?.status === "active";
-  const currentPlanId = tenantSettings?.pricing_plan_id || tenantSettings?.plan_id;
+  const isTrial = subscription?.is_trial === true;
+  const isSubscribed = subscription?.status === "active";
+  const currentPlanId = subscription?.plan.id;
 
   if (isLoading) {
     return (
@@ -64,7 +69,7 @@ export default function Pricing() {
   }
 
   // Show trial notice if user is on trial
-  const trialEndDate = tenantSettings?.trial_end ? new Date(tenantSettings.trial_end) : null;
+  const trialEndDate = subscription?.trial_end ? new Date(subscription.trial_end) : null;
   const daysLeft = trialEndDate ? Math.ceil((trialEndDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24)) : 0;
 
   return (
@@ -82,19 +87,17 @@ export default function Pricing() {
         </HStack>
         
         {isTrial && trialEndDate && (
-          <Alert status="info" variant="subtle" w="full" maxW="600">
-            <AlertIcon />
-            <Alert.Title>Free Trial Active</Alert.Title>
-            <Text>Your {daysLeft > 0 ? `${daysLeft} day${daysLeft !== 1 ? "s" : ""} left` : "trial has expired"} in trial. Choose a plan to continue uninterrupted.</Text>
-          </Alert>
+          <Alert.Root status="info" variant="subtle" w="full" maxW="600">
+            <Alert.Indicator />
+            <Box><Alert.Title>Free Trial Active</Alert.Title><Text>Your {daysLeft > 0 ? `${daysLeft} day${daysLeft !== 1 ? "s" : ""} left` : "trial has expired"} in trial. Choose a plan to continue uninterrupted.</Text></Box>
+          </Alert.Root>
         )}
         
         {isSubscribed && !isTrial && (
-          <Alert status="success" variant="subtle" w="full" maxW="600">
-            <AlertIcon />
-            <Alert.Title>Active Subscription</Alert.Title>
-            <Text>You're on the {tenantSettings?.plan_name || "current"} plan ({tenantSettings?.billing_cycle || "monthly"}).</Text>
-          </Alert>
+          <Alert.Root status="success" variant="subtle" w="full" maxW="600">
+            <Alert.Indicator />
+            <Box><Alert.Title>Active Subscription</Alert.Title><Text>You're on the {subscription?.plan.name || "current"} plan ({subscription?.billing_cycle || "monthly"}).</Text></Box>
+          </Alert.Root>
         )}
       </VStack>
       <Grid templateColumns={{ base: "1fr", md: "repeat(2, 1fr)", lg: "repeat(3, 1fr)" }} gap={6}>
@@ -150,14 +153,14 @@ export default function Pricing() {
                   w="full" 
                   mb={6} 
                   variant={plan.is_featured || isCurrentPlan ? "solid" : "outline"}
-                  isDisabled={isCurrentPlan && isSubscribed && !isTrial}
+                  disabled={isCurrentPlan && isSubscribed && !isTrial}
                 >
                   <RouterLink 
-                    to={isSubscribed && !isTrial ? "/settings/billing" : "/auth/register"}
+                    to={isSubscribed && !isTrial ? "/billing" : "/auth/register"}
                     onClick={(e) => {
                       if (isSubscribed && !isTrial) {
                         e.preventDefault();
-                        navigate("/settings/billing");
+                        navigate("/billing");
                       }
                     }}
                   >
@@ -171,7 +174,7 @@ export default function Pricing() {
                   </RouterLink>
                 </Button>
                 <VStack align="stretch" gap={3}>
-                  {plan.features.map((feature: string) => (
+                  {getPlanFeatures(plan.features).map((feature: string) => (
                     <HStack key={feature} align="start" gap={3}>
                       <Box color="purple.500" mt={0.5}>
                         <CheckCircleIcon className="w-5 h-5" />
