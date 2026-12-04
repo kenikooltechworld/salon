@@ -3,16 +3,12 @@ import re
 import time
 from playwright.sync_api import expect, Page
 
+from conftest import require_verification_code
+
+
 # ──────────────────────────────────────────────────────────────────────────────
 # Helpers
 # ──────────────────────────────────────────────────────────────────────────────
-
-def require_verification_code(prod_config):
-    import pytest
-    if not re.fullmatch(r"\d{6}", prod_config.verification_code or ""):
-        pytest.skip("E2E_VERIFICATION_CODE not provided; OTP-dependent test skipped")
-    return prod_config.verification_code
-
 
 def register_payload(identity):
     return {

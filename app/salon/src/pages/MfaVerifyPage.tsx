@@ -6,7 +6,7 @@ import { authService } from "@/features/auth";
 import { AuthHeader } from "@/components/auth/AuthHeader";
 import { TrustIndicators } from "@/components/auth/TrustIndicators";
 import { toaster } from "@/components/ui/toaster";
-import { getApiErrorMessage } from "@/lib/utils/auth-validation";
+import { getApiErrorMessage, validateCode6 } from "@/lib/utils/auth-validation";
 
 export default function MfaVerifyPage() {
   const navigate = useNavigate();
@@ -20,7 +20,7 @@ export default function MfaVerifyPage() {
 
   const handleVerify = async () => {
     setError("");
-    if (method !== "backup" && !/^\d{6}$/.test(code)) { setError("Enter a valid 6-digit code"); return; }
+    if (method !== "backup" && !validateCode6(code)) { setError("Enter a valid 6-digit code"); return; }
     if (method === "backup" && !code.trim()) { setError("Backup code is required"); return; }
     setIsLoading(true);
     try {

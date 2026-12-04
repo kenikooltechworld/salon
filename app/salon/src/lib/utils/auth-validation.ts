@@ -6,10 +6,12 @@ export interface PasswordStrength {
   label: "Very Weak" | "Weak" | "Fair" | "Good" | "Strong";
   color: "red" | "orange" | "yellow" | "blue" | "green";
   percentage: number;
-}
+};
+
+import { PASSWORD_MIN_LENGTH } from "@/lib/constants";
 
 export const PASSWORD_RULES = {
-  minLength: 8,
+  minLength: PASSWORD_MIN_LENGTH,
   uppercase: /[A-Z]/,
   lowercase: /[a-z]/,
   number: /[0-9]/,
@@ -20,13 +22,8 @@ export function validateEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 }
 
-export function validatePhone(phone: string): boolean {
-  const cleaned = phone.replace(/[\s\-()]/g, "");
-  return /^\+?[0-9]{7,20}$/.test(cleaned);
-}
-
-export function normalizePhone(phone: string): string {
-  return phone.replace(/[\s\-()]/g, "").trim();
+export function validateCode6(value: string): boolean {
+  return /^\d{6}$/.test(value);
 }
 
 export function calculatePasswordStrength(password: string): PasswordStrength {

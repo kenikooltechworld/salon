@@ -15,7 +15,7 @@ import { TrustIndicators } from "@/components/auth/TrustIndicators";
 import { useRegisterSalon } from "@/hooks/useRegistration";
 import { toaster } from "@/components/ui/toaster";
 import { COUNTRIES, getCountryByCode, validatePhone, normalisePhone } from "@/lib/constants/countries";
-import { getApiErrorMessage, validateEmail, validatePassword } from "@/lib/utils/auth-validation";
+import { getApiErrorMessage, validateEmail } from "@/lib/utils/auth-validation";
 
 const DEFAULT_COUNTRY_CODE = "NG";
 
@@ -25,7 +25,6 @@ export type RegisterFormValues = {
   email: string;
   phone: string;
   country_code: string;
-  password: string;
   address: string;
   bank_account: string | undefined;
   referral_code: string | undefined;
@@ -41,7 +40,6 @@ export default function RegisterPage() {
     email: "",
     phone: "",
     country_code: DEFAULT_COUNTRY_CODE,
-    password: "",
     address: "",
     bank_account: "",
     referral_code: "",
@@ -67,7 +65,6 @@ export default function RegisterPage() {
     }
     if (name === "salon_name") return !v ? "Salon name is required" : v.length < 3 ? "Salon name must be at least 3 characters" : v.length > 255 ? "Salon name is too long" : "";
     if (name === "owner_name") return !v ? "Owner name is required" : v.length < 2 ? "Owner name must be at least 2 characters" : v.length > 255 ? "Owner name is too long" : "";
-    if (name === "password") return !value ? "Password is required" : validatePassword(value) || "";
     if (name === "address") return !v ? "Address is required" : v.length < 5 ? "Address must be at least 5 characters" : v.length > 500 ? "Address is too long" : "";
     if (name === "bank_account") return v.length > 50 ? "Bank account is too long" : "";
     if (name === "referral_code") return v.length > 64 ? "Referral code is too long" : "";

@@ -1,6 +1,12 @@
 ﻿import { apiClient, TIMEOUTS } from "@/lib/api";
 import type { 
   BillingPlansResponse,
+  BillingCancelRequest,
+  BillingCancelResponse,
+  BillingChangeCycleRequest,
+  BillingChangeCycleResponse,
+  BillingSubscribeRequest,
+  BillingSubscribeResponse,
   CommissionSettingsData, 
   CommissionSettingsResponse, 
   FinancialSettingsData, 
@@ -36,4 +42,7 @@ export const settingsApi = {
   listPaystackBanks: () =>
     apiClient.get<Array<{ id: number; name: string; code: string; slug: string }>>("/paystack/banks"),
   getBillingPlans: () => apiClient.get<BillingPlansResponse>("/settings/billing/plans"),
+  subscribeBilling: (payload: BillingSubscribeRequest) => apiClient.post<BillingSubscribeResponse>("/settings/billing/subscribe", payload),
+  cancelSubscription: (payload: BillingCancelRequest) => apiClient.post<BillingCancelResponse>("/settings/billing/cancel", payload),
+  changeBillingCycle: (payload: BillingChangeCycleRequest) => apiClient.post<BillingChangeCycleResponse>("/settings/billing/change-cycle", payload),
 };

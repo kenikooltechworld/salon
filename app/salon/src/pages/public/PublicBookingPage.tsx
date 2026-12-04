@@ -12,6 +12,7 @@ import {
   formatPrice,
 } from "@/components/public/BookingWizard";
 import { useState } from "react";
+import { COUNTRIES } from "@/lib/constants/countries";
 
 type WizardStep = "landing" | "service" | "staff" | "slot" | "form" | "confirm";
 
@@ -233,7 +234,7 @@ export default function PublicBookingPage() {
           />
           <Input
             name="customer_phone"
-            placeholder="+2348012345678"
+            placeholder={`${COUNTRIES[0].dial_code} 123 456 7890`}
             value={formData.customer_phone}
             onChange={(e) => setFormData(prev => ({ ...prev, customer_phone: e.target.value }))}
             required

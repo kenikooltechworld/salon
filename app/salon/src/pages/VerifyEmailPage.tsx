@@ -6,7 +6,7 @@ import { TrustIndicators } from "@/components/auth/TrustIndicators";
 import { VerificationCodeInput } from "@/components/auth/VerificationCodeInput";
 import { toaster } from "@/components/ui/toaster";
 import { useResendVerificationCode, useVerifyRegistrationCode } from "@/hooks/useRegistration";
-import { getApiErrorMessage } from "@/lib/utils/auth-validation";
+import { getApiErrorMessage, validateCode6 } from "@/lib/utils/auth-validation";
 
 export default function VerifyEmailPage() {
   const navigate = useNavigate();
@@ -28,7 +28,7 @@ export default function VerifyEmailPage() {
 
   const handleVerify = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!/^\d{6}$/.test(code)) { setError("Enter a valid 6-digit code"); return; }
+    if (!validateCode6(code)) { setError("Enter a valid 6-digit code"); return; }
     setError("");
     try {
       const response = await verifyMutation.mutateAsync({ email, code });

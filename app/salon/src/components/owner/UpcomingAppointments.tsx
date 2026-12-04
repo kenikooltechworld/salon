@@ -1,6 +1,6 @@
 import { Badge, Button, Card, Skeleton } from "@chakra-ui/react"
 import { LuCalendar, LuClock } from "react-icons/lu"
-import { formatDate, formatTime } from "@/lib/utils/date"
+import { formatDate, formatTime } from "@/lib/utils/format"
 
 interface UpcomingAppointment {
   id: string

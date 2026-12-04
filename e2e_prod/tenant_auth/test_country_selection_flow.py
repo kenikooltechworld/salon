@@ -68,7 +68,7 @@ def _prod_config() -> ProdConfig:
 def _safe_post(api, path: str, data: dict, *, headers: dict | None = None,
                retries: int = 4, backoff: float = 5.0):
     for attempt in range(retries):
-        resp = api.post(f"{prod_config.api_url}/{path.lstrip(chr(47))}", data=data, headers=headers)
+        resp = api.post(path.lstrip("/"), data=data, headers=headers)
         if resp.status != 429:
             break
         if attempt < retries - 1:
@@ -88,7 +88,7 @@ def _safe_post(api, path: str, data: dict, *, headers: dict | None = None,
 def _safe_put(api, path: str, data: dict, *, headers: dict | None = None,
               retries: int = 4, backoff: float = 5.0):
     for attempt in range(retries):
-        resp = api.put(f"{prod_config.api_url}/{path.lstrip(chr(47))}", data=data, headers=headers)
+        resp = api.put(path.lstrip("/"), data=data, headers=headers)
         if resp.status != 429:
             break
         if attempt < retries - 1:

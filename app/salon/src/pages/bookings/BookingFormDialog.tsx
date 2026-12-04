@@ -3,6 +3,8 @@ import { Button, Dialog, Field, Grid, Input, NativeSelect, Portal, Stack, Textar
 import { toaster } from "@/components/ui/toaster";
 import { useCreateBooking, useUpdateBooking, type Booking } from "@/features/bookings";
 import { getStaffDisplayName } from "@/features/staff";
+import { validateEmail } from "@/lib/utils/auth-validation";
+import { validatePhone } from "@/lib/constants/countries";
 
 const toLocal = (iso?: string) => { if (!iso) return ""; const d = new Date(iso); const pad = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const toIso = (local: string) => local ? new Date(local).toISOString() : "";
@@ -34,6 +36,11 @@ export function BookingFormDialog({ open, onOpenChange, booking, staff, services
 
   const submit = async () => {
     if (!form.staff_id || !form.service_id || !form.start_time || !form.end_time) { toaster.create({ title: "Staff, service, start and end time are required", type: "error" }); return; }
+    if (form.is_guest) {
+      if (!form.guest_name?.trim()) { toaster.create({ title: "Guest name is required", type: "error" }); return; }
+      if (!form.guest_email?.trim() || !validateEmail(form.guest_email)) { toaster.create({ title: "Enter a valid guest email", type: "error" }); return; }
+      if (!form.guest_phone?.trim() || !validatePhone(form.guest_phone, "NG").valid) { toaster.create({ title: "Enter a valid guest phone", type: "error" }); return; }
+    }
     try {
       if (isEdit) {
         await update.mutateAsync({

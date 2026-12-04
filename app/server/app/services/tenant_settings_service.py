@@ -5,6 +5,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.lib.subdomain import generate_unique_subdomain, slugify_subdomain
 from app.models.pricing_plan import PricingPlan
 from app.models.subscription import Subscription
 from app.models.tenant import Tenant
@@ -152,8 +153,12 @@ async def update_tenant_settings(session: AsyncSession, tenant: Tenant, updates:
     schema = TenantSettingsSchema(**updates)
     data = schema.model_dump()
     old_business_hours = (tenant.settings or {}).get("business_hours")
+    old_salon_name = tenant.name
 
     tenant.name = data["salon_name"]
+    # Keep the subdomain in sync with the salon name (subdomain is derived from it).
+    if data["salon_name"] and slugify_subdomain(data["salon_name"]) != slugify_subdomain(old_salon_name or ""):
+        tenant.subdomain = await generate_unique_subdomain(session, data["salon_name"])
     tenant.email = data["email"] or None
     tenant.phone = data["phone"] or None
     tenant.address = data["address"] or None

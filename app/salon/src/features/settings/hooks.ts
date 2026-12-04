@@ -3,7 +3,8 @@ import { useAuthStore } from "@/features/auth/store";
 import { settingsApi } from "./api";
 import { getErrorMessage, normalizeCommissionSettings, normalizeFinancialSettings, normalizeOperationalSettings, normalizePaystackSubaccount, normalizeTenantSettings } from "./service";
 import { useSettingsStore } from "./store";
-import type { CommissionSettingsData, FinancialSettingsData, OperationalSettingsData, PaystackSubaccountRegisterPayload, TenantSettingsData } from "./types";
+import type { BillingCancelRequest, BillingChangeCycleRequest, BillingSubscribeRequest, CommissionSettingsData, FinancialSettingsData, OperationalSettingsData, PaystackSubaccountRegisterPayload, TenantSettingsData } from "./types";
+import { toaster } from "@/components/ui/toaster";
 
 export const SETTINGS_KEY = ["tenant-settings"] as const;
 export const COMMISSION_SETTINGS_KEY = ["commission-settings"] as const;
@@ -165,3 +166,75 @@ export function useUpdateOperationalSettings() {
 }
 
 export { getErrorMessage };
+
+export const BILLING_SUBSCRIPTION_KEY = ["billing-subscription"] as const;
+
+export function useSubscribeMutation() {
+  return useMutation({
+    mutationFn: async (payload: BillingSubscribeRequest) => {
+      const res = await settingsApi.subscribeBilling(payload);
+      return res.data;
+    },
+    onSuccess: (data) => {
+      if (data.authorization_url) {
+        window.location.href = data.authorization_url;
+      }
+    },
+    onError: (error) => {
+      toaster.create({
+        title: "Subscription failed",
+        description: error.message || "Failed to initiate subscription",
+        type: "error",
+      });
+    },
+  });
+}
+
+export function useCancelMutation() {
+  return useMutation({
+    mutationFn: async (payload: BillingCancelRequest) => {
+      const res = await settingsApi.cancelSubscription(payload);
+      return res.data;
+    },
+    onSuccess: (data) => {
+      toaster.create({
+        title: "Subscription cancelled",
+        description: data.message || "Subscription has been cancelled",
+        type: "success",
+      });
+    },
+    onError: (error) => {
+      toaster.create({
+        title: "Cancellation failed",
+        description: error.message || "Failed to cancel subscription",
+        type: "error",
+      });
+    },
+  });
+}
+
+export function useChangeCycleMutation() {
+  return useMutation({
+    mutationFn: async (payload: BillingChangeCycleRequest) => {
+      const res = await settingsApi.changeBillingCycle(payload);
+      return res.data;
+    },
+    onSuccess: (data) => {
+      toaster.create({
+        title: "Billing cycle updated",
+        description: `Changed to ${data.new_cycle} billing`,
+        type: "success",
+      });
+      if ((data as any).authorization_url) {
+        window.location.href = (data as any).authorization_url;
+      }
+    },
+    onError: (error) => {
+      toaster.create({
+        title: "Cycle change failed",
+        description: error.message || "Failed to change billing cycle",
+        type: "error",
+      });
+    },
+  });
+}

@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import { AuthHeader } from "@/components/auth/AuthHeader";
 import { TrustIndicators } from "@/components/auth/TrustIndicators";
 import { PasswordStrengthIndicator } from "@/components/auth/PasswordStrengthIndicator";
-import { getApiErrorMessage, validateEmail, validatePassword } from "@/lib/utils/auth-validation";
+import { getApiErrorMessage, validateCode6, validateEmail, validatePassword } from "@/lib/utils/auth-validation";
 
 export default function ResetPasswordPage() {
   const navigate = useNavigate();
@@ -22,7 +22,7 @@ export default function ResetPasswordPage() {
 
   const validateField = (name: string, value: string) => {
     if (name === "email") return !value.trim() ? "Email is required" : !validateEmail(value) ? "Enter a valid email address" : "";
-    if (name === "code") return !value ? "Reset code is required" : !/^\d{6}$/.test(value) ? "Code must be 6 digits" : "";
+    if (name === "code") return !value ? "Reset code is required" : !validateCode6(value) ? "Code must be 6 digits" : "";
     if (name === "password") return !value ? "Password is required" : validatePassword(value) || "";
     if (name === "confirmPassword") return !value ? "Please confirm your password" : value !== password ? "Passwords do not match" : "";
     return "";
@@ -34,7 +34,7 @@ export default function ResetPasswordPage() {
   };
 
   const isFormValid = useMemo(() => {
-    return validateEmail(email) && /^\d{6}$/.test(code) && !validatePassword(password) && confirmPassword === password;
+    return validateEmail(email) && validateCode6(code) && !validatePassword(password) && confirmPassword === password;
   }, [email, code, password, confirmPassword]);
 
   const handleSubmit = async (e: React.FormEvent) => {

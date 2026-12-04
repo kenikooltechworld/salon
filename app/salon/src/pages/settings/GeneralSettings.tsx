@@ -14,7 +14,8 @@ import {
   useUpdateTenantSettings,
   type TenantSettingsData,
 } from "@/features/settings";
-import { COUNTRIES } from "@/lib/constants/countries";
+import { COUNTRIES, validatePhone } from "@/lib/constants/countries";
+import { validateEmail } from "@/lib/utils/auth-validation";
 
 export default function GeneralSettings() {
   const navigate = useNavigate();
@@ -32,6 +33,24 @@ export default function GeneralSettings() {
   useEffect(() => { if (data) setSettings(normalizeTenantSettings(data)); }, [data]);
 
   const save = async () => {
+    const errors: Record<string, string> = {};
+    const name = settings.salon_name?.trim() || "";
+    const email = settings.email?.trim() || "";
+    const phone = settings.phone?.trim() || "";
+    const address = settings.address?.trim() || "";
+    if (!name) errors.salon_name = "Salon name is required";
+    else if (name.length > 255) errors.salon_name = "Salon name is too long";
+    if (email && !validateEmail(email)) errors.email = "Enter a valid email address";
+    else if (email && email.length > 255) errors.email = "Email is too long";
+    if (phone) {
+      const vp = validatePhone(phone, settings.country_code ?? "NG");
+      if (!vp.valid) errors.phone = vp.error || "Enter a valid phone number";
+    }
+    if (address && address.length > 500) errors.address = "Address is too long";
+    if (Object.keys(errors).length) {
+      toaster.create({ title: "Validation failed", description: Object.values(errors).join(", "), type: "error" });
+      return;
+    }
     try { setSettings(await update.mutateAsync(settings)); toaster.create({ title: "Settings saved", type: "success" }); }
     catch (e) { toaster.create({ title: "Save failed", description: getErrorMessage(e, "Failed to save settings"), type: "error" }); }
   };
@@ -61,7 +80,7 @@ export default function GeneralSettings() {
 
       <Card.Root><Card.Body><Stack gap="4"><Heading size="md">Basic Information</Heading>
         <Grid templateColumns={{ base:"1fr", md:"repeat(2,1fr)" }} gap="4">
-          <Box><Text fontSize="sm" mb="1">Salon Name</Text><Input value={settings.salon_name} onChange={(e)=>setSettings({...settings,salon_name:e.target.value})} /></Box>
+          <Box><Text fontSize="sm" mb="1">Salon Name</Text><Input value={settings.salon_name} onChange={(e)=>setSettings({...settings,salon_name:e.target.value})} /><Text fontSize="xs" color="fg.muted">Changing your salon name updates your salon URL prefix (subdomain) to match.</Text></Box>
           <Box><Text fontSize="sm" mb="1">Email</Text><Input type="email" value={settings.email} onChange={(e)=>setSettings({...settings,email:e.target.value})} /></Box>
           <Box><Text fontSize="sm" mb="1">Phone</Text><Input value={settings.phone} onChange={(e)=>setSettings({...settings,phone:e.target.value})} /></Box>
           <Box><Text fontSize="sm" mb="1">Country</Text><NativeSelect.Root><NativeSelect.Field value={settings.country_code || "NG"} onChange={(e)=>{ const c = COUNTRIES.find((x)=>x.code===e.target.value); setSettings({...settings, country_code: e.target.value, ...(c ? { currency: c.currency_code } : {})}); }}>{COUNTRIES.map((c)=><option key={c.code} value={c.code}>{c.name} ({c.dial_code})</option>)}</NativeSelect.Field><NativeSelect.Indicator /></NativeSelect.Root></Box>

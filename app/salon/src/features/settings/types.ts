@@ -158,3 +158,45 @@ export interface PaystackSubaccountRegisterPayload {
   account_number: string;
   percentage_charge: number;
 }
+
+export type BillingCycle = "monthly" | "yearly";
+
+export interface BillingSubscribeRequest {
+  pricing_plan_id: string;
+  billing_cycle: BillingCycle;
+}
+
+export interface BillingSubscribeResponse {
+  data: {
+    authorization_url: string;
+    reference: string;
+    plan_code: string | null;
+  };
+}
+
+export interface BillingCancelRequest {
+  immediate: boolean;
+}
+
+export interface BillingCancelResponse {
+  data: {
+    status: string;
+    access_until: string | null;
+    message: string;
+  };
+}
+
+export interface BillingChangeCycleRequest {
+  billing_cycle: BillingCycle;
+  pricing_plan_id?: string | null;
+}
+
+export interface BillingChangeCycleResponse {
+  data: {
+    status: string;
+    new_cycle: string;
+    next_billing_date: string | null;
+    prorated_amount: number;
+    next_invoice_date: string | null;
+  };
+}

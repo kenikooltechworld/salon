@@ -8,6 +8,7 @@ import { useImageUpload } from "@/hooks/useImageUpload";
 import { useServices } from "@/features/services";
 import { formatNaira } from "@/components/ui/naira";
 import { COUNTRIES, validatePhone } from "@/lib/constants/countries";
+import { validateEmail } from "@/lib/utils/auth-validation";
 import { useCreateStaff, useUpdateStaff, type Staff, type StaffPayload } from "@/features/staff";
 import { ImageLightbox } from "@/components/services/ImageLightbox";
 
@@ -46,7 +47,7 @@ export function StaffFormDialog({ open, onOpenChange, initial }: { open: boolean
     if (initial?.profile_image_url) upload.setPreview(initial.profile_image_url);
   }, [open, initial?.id]);
 
-  const validate = () => { const e: Record<string, string> = {}; if (!form.firstName.trim()) e.firstName = "First name is required"; if (!form.lastName.trim()) e.lastName = "Last name is required"; if (!form.email.trim()) e.email = "Email is required"; if (form.phone) { const vp = validatePhone(form.phone, form.country_code ?? "NG"); if (!vp.valid && vp.error) e.phone = vp.error; } setErrors(e); return Object.keys(e).length === 0; };
+  const validate = () => { const e: Record<string, string> = {}; if (!form.firstName.trim()) e.firstName = "First name is required"; if (!form.lastName.trim()) e.lastName = "Last name is required"; if (!form.email.trim()) e.email = "Email is required"; else if (!validateEmail(form.email)) e.email = "Invalid email format"; if (form.phone) { const vp = validatePhone(form.phone, form.country_code ?? "NG"); if (!vp.valid && vp.error) e.phone = vp.error; } setErrors(e); return Object.keys(e).length === 0; };
   const set = (k: keyof StaffPayload, v: any) => setForm((f) => ({ ...f, [k]: v }));
   const toggle = (k: "role_ids" | "service_ids", id: string) => setForm((f) => ({ ...f, [k]: (f[k] || []).includes(id) ? (f[k] || []).filter((x) => x !== id) : [...(f[k] || []), id] }));
   const addTag = (k: "specialties" | "certifications", v: string, clear: () => void) => { const t = v.trim(); if (!t) return; setForm((f) => ({ ...f, [k]: (f[k] || []).includes(t) ? f[k] : [...(f[k] || []), t] })); clear(); };

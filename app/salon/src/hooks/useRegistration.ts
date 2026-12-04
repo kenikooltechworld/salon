@@ -8,7 +8,6 @@ export interface RegistrationData {
   email: string;
   phone: string;
   country_code?: string;
-  password: string;
   address: string;
   bank_account?: string;
   referral_code?: string;

@@ -4,6 +4,8 @@ import { LuBell, LuBuilding2, LuCopy, LuLock, LuShield, LuTrendingUp, LuUser } f
 import { useNavigate } from "react-router-dom";
 import { authApi, authService } from "@/features/auth";
 import { toaster } from "@/components/ui/toaster";
+import { validateEmail } from "@/lib/utils/auth-validation";
+import { validatePhone } from "@/lib/constants/countries";
 
 interface OwnerProfile { id: string; email: string; firstName: string; lastName: string; phone: string; role: string; roleNames: string[]; tenantId: string; }
 interface BusinessProfile { salon_name: string; email: string; phone: string; address: string; subdomain?: string; subdomain_url?: string | null; subscription_tier?: string; status?: string; description?: string | null; }
@@ -19,6 +21,7 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [notifications, setNotifications] = useState({ email: true, sms: false, marketing: false });
 
   useEffect(() => { void fetchProfile(); void fetchBusiness(); void fetchActivity(); }, []);
@@ -47,6 +50,12 @@ export default function ProfilePage() {
 
   const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault(); setSaving(true); setError(""); setSuccess("");
+    const v: Record<string, string> = {};
+    if (!profile.firstName?.trim()) v.firstName = "First name is required";
+    if (!profile.lastName?.trim()) v.lastName = "Last name is required";
+    if (profile.phone && !validatePhone(profile.phone, "NG").valid) v.phone = "Enter a valid phone number";
+    if (Object.keys(v).length) { setErrors(v); setSaving(false); return; }
+    setErrors({});
     try {
       await authApi.updateMe({ first_name: profile.firstName, last_name: profile.lastName, phone: profile.phone });
       await authService.loadSession();
@@ -59,6 +68,17 @@ export default function ProfilePage() {
   };
   const handleUpdateBusiness = async (e: React.FormEvent) => {
     e.preventDefault(); setSaving(true); setError(""); setSuccess("");
+    const v: Record<string, string> = {};
+    const name = business.salon_name?.trim() || "";
+    const email = business.email?.trim() || "";
+    const phone = business.phone?.trim() || "";
+    const address = business.address?.trim() || "";
+    if (!name) v.salon_name = "Salon name is required";
+    if (email && !validateEmail(email)) v.email = "Enter a valid email address";
+    if (phone && !validatePhone(phone, "NG").valid) v.phone = "Enter a valid phone number";
+    if (address && address.length > 500) v.address = "Address is too long";
+    if (Object.keys(v).length) { setErrors(v); setSaving(false); return; }
+    setErrors({});
     try {
       await authApi.updateSettings({ salon_name: business.salon_name, email: business.email, phone: business.phone, address: business.address });
       setSuccess("Business profile updated successfully");
@@ -101,11 +121,11 @@ export default function ProfilePage() {
           <Card.Root><Card.Body><form onSubmit={handleUpdateProfile}><Stack gap="4">
             <Heading size="md">Personal Information</Heading>
             <Grid templateColumns={{ base: "1fr", md: "repeat(2,1fr)" }} gap="4">
-              <Box><Text mb="1" fontSize="sm">First Name</Text><Input value={profile.firstName} onChange={(e) => setProfile({ ...profile, firstName: e.target.value })} disabled={saving} /></Box>
-              <Box><Text mb="1" fontSize="sm">Last Name</Text><Input value={profile.lastName} onChange={(e) => setProfile({ ...profile, lastName: e.target.value })} disabled={saving} /></Box>
+              <Box><Text mb="1" fontSize="sm">First Name</Text><Input value={profile.firstName} onChange={(e) => setProfile({ ...profile, firstName: e.target.value })} disabled={saving} borderColor={errors.firstName ? "red.500" : undefined} /><Text fontSize="xs" color="red.500" mt="1">{errors.firstName}</Text></Box>
+              <Box><Text mb="1" fontSize="sm">Last Name</Text><Input value={profile.lastName} onChange={(e) => setProfile({ ...profile, lastName: e.target.value })} disabled={saving} borderColor={errors.lastName ? "red.500" : undefined} /><Text fontSize="xs" color="red.500" mt="1">{errors.lastName}</Text></Box>
             </Grid>
             <Box><Text mb="1" fontSize="sm">Email Address</Text><Input type="email" value={profile.email} disabled /><Text fontSize="xs" color="fg.muted">Email cannot be changed here. Use Account Settings to change email.</Text></Box>
-            <Box><Text mb="1" fontSize="sm">Phone Number</Text><Input type="tel" value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} disabled={saving} /></Box>
+            <Box><Text mb="1" fontSize="sm">Phone Number</Text><Input type="tel" value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} disabled={saving} borderColor={errors.phone ? "red.500" : undefined} /><Text fontSize="xs" color="red.500" mt="1">{errors.phone}</Text></Box>
             <Box><Text mb="1" fontSize="sm">Role</Text><Input value={profile.roleNames?.join(", ") || profile.role} disabled /></Box>
             <Flex justify="flex-end"><Button type="submit" loading={saving}>{saving ? "Saving..." : "Save Changes"}</Button></Flex>
           </Stack></form></Card.Body></Card.Root>
@@ -118,10 +138,10 @@ export default function ProfilePage() {
               <HStack><Badge colorPalette={getSubscriptionBadge()}>{business.subscription_tier || "Starter"}</Badge><Badge colorPalette={getStatusBadge()}>{business.status || "Active"}</Badge></HStack>
             </Flex>
             <Grid templateColumns={{ base: "1fr", md: "repeat(2,1fr)" }} gap="4">
-              <Box><Text mb="1" fontSize="sm">Salon/Business Name</Text><Input value={business.salon_name} onChange={(e) => setBusiness({ ...business, salon_name: e.target.value })} disabled={saving} /></Box>
-              <Box><Text mb="1" fontSize="sm">Business Email</Text><Input type="email" value={business.email} onChange={(e) => setBusiness({ ...business, email: e.target.value })} disabled={saving} /></Box>
-              <Box><Text mb="1" fontSize="sm">Business Phone</Text><Input type="tel" value={business.phone} onChange={(e) => setBusiness({ ...business, phone: e.target.value })} disabled={saving} /></Box>
-              <Box><Text mb="1" fontSize="sm">Address</Text><Input value={business.address} onChange={(e) => setBusiness({ ...business, address: e.target.value })} disabled={saving} /></Box>
+              <Box><Text mb="1" fontSize="sm">Salon/Business Name</Text><Input value={business.salon_name} onChange={(e) => setBusiness({ ...business, salon_name: e.target.value })} disabled={saving} borderColor={errors.salon_name ? "red.500" : undefined} /><Text fontSize="xs" color="red.500" mt="1">{errors.salon_name}</Text></Box>
+              <Box><Text mb="1" fontSize="sm">Business Email</Text><Input type="email" value={business.email} onChange={(e) => setBusiness({ ...business, email: e.target.value })} disabled={saving} borderColor={errors.email ? "red.500" : undefined} /><Text fontSize="xs" color="red.500" mt="1">{errors.email}</Text></Box>
+              <Box><Text mb="1" fontSize="sm">Business Phone</Text><Input type="tel" value={business.phone} onChange={(e) => setBusiness({ ...business, phone: e.target.value })} disabled={saving} borderColor={errors.phone ? "red.500" : undefined} /><Text fontSize="xs" color="red.500" mt="1">{errors.phone}</Text></Box>
+              <Box><Text mb="1" fontSize="sm">Address</Text><Input value={business.address} onChange={(e) => setBusiness({ ...business, address: e.target.value })} disabled={saving} borderColor={errors.address ? "red.500" : undefined} /><Text fontSize="xs" color="red.500" mt="1">{errors.address}</Text></Box>
             </Grid>
             {business.subdomain_url && <Box><Text mb="1" fontSize="sm">Subdomain URL</Text><HStack><Input value={business.subdomain_url} disabled /><Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(business.subdomain_url || ""); toaster.create({ title: "Copied", description: "URL copied to clipboard", type: "success" }); } catch { toaster.create({ title: "Error", description: "Failed to copy URL", type: "error" }); } }}><LuCopy /> Copy</Button></HStack></Box>}
             <Flex justify="flex-end"><Button type="submit" loading={saving}>{saving ? "Saving..." : "Save Changes"}</Button></Flex>

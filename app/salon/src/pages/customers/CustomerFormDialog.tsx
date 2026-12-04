@@ -10,6 +10,7 @@ import { useCreateCustomer, useUpdateCustomer, type Customer } from "@/features/
 import { useServices } from "@/features/services";
 import { getStaffDisplayName, useStaff } from "@/features/staff";
 import { COUNTRIES, validatePhone } from "@/lib/constants/countries";
+import { validateEmail } from "@/lib/utils/auth-validation";
 
 type FormState = {
   first_name: string; last_name: string; email: string; phone: string; country_code: string; address: string; date_of_birth: string; profile_image_url: string;
@@ -52,7 +53,7 @@ export function CustomerFormDialog({ open, onOpenChange, customer, onSuccess }: 
     if (!form.first_name.trim()) e.first_name = "First name is required";
     if (!form.last_name.trim()) e.last_name = "Last name is required";
     if (!form.email.trim()) e.email = "Email is required";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = "Invalid email format";
+    else if (!validateEmail(form.email)) e.email = "Invalid email format";
     if (!form.phone.trim()) e.phone = "Phone is required";
     else { const vp = validatePhone(form.phone, form.country_code ?? "NG"); if (!vp.valid && vp.error) e.phone = vp.error; }
     setErrors(e);
