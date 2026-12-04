@@ -41,8 +41,8 @@ export const settingsApi = {
     ),
   listPaystackBanks: () =>
     apiClient.get<Array<{ id: number; name: string; code: string; slug: string }>>("/paystack/banks"),
-  getBillingPlans: () => apiClient.get<BillingPlansResponse>("/settings/billing/plans"),
-  subscribeBilling: (payload: BillingSubscribeRequest) => apiClient.post<BillingSubscribeResponse>("/settings/billing/subscribe", payload),
-  cancelSubscription: (payload: BillingCancelRequest) => apiClient.post<BillingCancelResponse>("/settings/billing/cancel", payload),
-  changeBillingCycle: (payload: BillingChangeCycleRequest) => apiClient.post<BillingChangeCycleResponse>("/settings/billing/change-cycle", payload),
+  getBillingPlans: () => apiClient.get<BillingPlansResponse>("/billing/plans"),
+  subscribeBilling: (payload: BillingSubscribeRequest) => apiClient.post<BillingSubscribeResponse>("/billing/subscribe", payload),
+  cancelSubscription: (payload: BillingCancelRequest) => apiClient.post<BillingCancelResponse>("/billing/cancel", payload),
+  changeBillingCycle: (payload: BillingChangeCycleRequest) => apiClient.post<BillingChangeCycleResponse>("/billing/change-cycle", payload),
 };

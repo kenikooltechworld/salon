@@ -25,6 +25,7 @@ from .staff_settings import StaffSettings
 from .subscription import Subscription
 from .temp_registration import TempRegistration
 from .tenant import Tenant
+from .tenant_subdomain_alias import TenantSubdomainAlias
 from .time_off_request import TimeOffRequest
 from .user import User
 
@@ -53,6 +54,7 @@ __all__ = [
     "Subscription",
     "TempRegistration",
     "Tenant","TimeOffRequest",
+    "TenantSubdomainAlias",
     "TenantMixin",
     "TimestampMixin",
     "User",

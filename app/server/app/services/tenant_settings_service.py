@@ -9,6 +9,7 @@ from app.lib.subdomain import generate_unique_subdomain, slugify_subdomain
 from app.models.pricing_plan import PricingPlan
 from app.models.subscription import Subscription
 from app.models.tenant import Tenant
+from app.models.tenant_subdomain_alias import TenantSubdomainAlias
 from app.schemas.tenant_settings import (
     CommissionSettingsSchema,
     FinancialConfigSchema,
@@ -154,11 +155,25 @@ async def update_tenant_settings(session: AsyncSession, tenant: Tenant, updates:
     data = schema.model_dump()
     old_business_hours = (tenant.settings or {}).get("business_hours")
     old_salon_name = tenant.name
+    old_subdomain = tenant.subdomain
 
     tenant.name = data["salon_name"]
     # Keep the subdomain in sync with the salon name (subdomain is derived from it).
     if data["salon_name"] and slugify_subdomain(data["salon_name"]) != slugify_subdomain(old_salon_name or ""):
-        tenant.subdomain = await generate_unique_subdomain(session, data["salon_name"])
+        new_subdomain = await generate_unique_subdomain(session, data["salon_name"])
+        # Preserve old subdomain as alias so old URLs can still resolve.
+        if old_subdomain and new_subdomain != old_subdomain:
+            existing = (
+                await session.execute(
+                    select(TenantSubdomainAlias).where(
+                        TenantSubdomainAlias.old_subdomain == old_subdomain,
+                        TenantSubdomainAlias.tenant_id == tenant.id,
+                    )
+                )
+            ).scalar_one_or_none()
+            if existing is None:
+                session.add(TenantSubdomainAlias(old_subdomain=old_subdomain, tenant_id=tenant.id))
+        tenant.subdomain = new_subdomain
     tenant.email = data["email"] or None
     tenant.phone = data["phone"] or None
     tenant.address = data["address"] or None

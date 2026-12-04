@@ -12,6 +12,7 @@ from app.config import settings
 from app.lib.domain_config import extract_tenant_subdomain, is_non_public_host
 from app.lib.subdomain import is_valid_subdomain
 from app.models.tenant import Tenant
+from app.models.tenant_subdomain_alias import TenantSubdomainAlias
 
 
 @dataclass
@@ -49,6 +50,18 @@ async def resolve_tenant_from_request(request: Request, session: AsyncSession) -
 
     result = await session.execute(select(Tenant).where(Tenant.subdomain == subdomain))
     tenant = result.scalar_one_or_none()
+    if tenant is None:
+        # Fall back to alias table: resolve old subdomain to its tenant.
+        alias_result = await session.execute(
+            select(TenantSubdomainAlias).where(TenantSubdomainAlias.old_subdomain == subdomain)
+        )
+        alias = alias_result.scalar_one_or_none()
+        if alias is not None:
+            tenant = (
+                await session.execute(
+                    select(Tenant).where(Tenant.id == alias.tenant_id)
+                )
+            ).scalar_one_or_none()
     if tenant is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

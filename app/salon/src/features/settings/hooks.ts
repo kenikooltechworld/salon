@@ -167,7 +167,30 @@ export function useUpdateOperationalSettings() {
 
 export { getErrorMessage };
 
+export const BILLING_PLANS_KEY = ["billing-plans"] as const;
 export const BILLING_SUBSCRIPTION_KEY = ["billing-subscription"] as const;
+
+export function useBillingPlans() {
+  return useQuery({
+    queryKey: BILLING_PLANS_KEY,
+    queryFn: async () => {
+      const res = await settingsApi.getBillingPlans();
+      return res.data.data.plans;
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useBillingSubscription() {
+  return useQuery({
+    queryKey: BILLING_SUBSCRIPTION_KEY,
+    queryFn: async () => {
+      const tenant = await settingsApi.get();
+      return tenant.data.data;
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+}
 
 export function useSubscribeMutation() {
   return useMutation({

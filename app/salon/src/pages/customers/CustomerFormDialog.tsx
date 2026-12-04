@@ -62,6 +62,22 @@ export function CustomerFormDialog({ open, onOpenChange, customer, onSuccess }: 
 
   const toggleService = (id: string) => setForm((f) => ({ ...f, preferred_services: f.preferred_services.includes(id) ? f.preferred_services.filter((s) => s !== id) : [...f.preferred_services, id] }));
 
+  const setCountry = (code: string) => {
+    setForm((f) => ({ ...f, country_code: code }));
+    if (form.phone) {
+      const vp = validatePhone(form.phone, code);
+      setErrors((prev) => {
+        const next = { ...prev };
+        if (vp.valid) delete next.phone;
+        else next.phone = vp.error || "Invalid phone number";
+        return next;
+      });
+    }
+  };
+
+  const selectedCountry = COUNTRIES.find((c) => c.code === (form.country_code || "NG")) || COUNTRIES[0];
+  const dialCodePlaceholder = `${selectedCountry.dial_code} 1234 567 890`;
+
   const submit = async () => {
     if (!validate()) return;
     const payload = { ...form, address: form.address.trim() || null, date_of_birth: form.date_of_birth || null, profile_image_url: form.profile_image_url || null, preferred_staff_id: form.preferred_staff_id || null, preferred_services: form.preferred_services };
@@ -103,8 +119,8 @@ export function CustomerFormDialog({ open, onOpenChange, customer, onSuccess }: 
               <Field label="First Name *" error={errors.first_name}><Input value={form.first_name} onChange={(e) => setForm({ ...form, first_name: e.target.value })} disabled={loading} /></Field>
               <Field label="Last Name *" error={errors.last_name}><Input value={form.last_name} onChange={(e) => setForm({ ...form, last_name: e.target.value })} disabled={loading} /></Field>
               <Field label="Email *" error={errors.email}><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} disabled={loading} /></Field>
-              <Field label="Phone *" error={errors.phone}><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} disabled={loading} /></Field>
-              <Field label="Country"><NativeSelect.Root disabled={loading}><NativeSelect.Field value={form.country_code} onChange={(e) => setForm({ ...form, country_code: e.target.value })}>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name} ({c.dial_code})</option>)}</NativeSelect.Field><NativeSelect.Indicator /></NativeSelect.Root></Field>
+              <Field label="Phone *" error={errors.phone}><Input value={form.phone} placeholder={dialCodePlaceholder} onChange={(e) => setForm({ ...form, phone: e.target.value })} disabled={loading} /></Field>
+              <Field label="Country"><NativeSelect.Root disabled={loading}><NativeSelect.Field value={form.country_code} onChange={(e) => setCountry(e.target.value)}>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name} ({c.dial_code})</option>)}</NativeSelect.Field><NativeSelect.Indicator /></NativeSelect.Root></Field>
               <Field label="Date of Birth"><Input type="date" value={form.date_of_birth} onChange={(e) => setForm({ ...form, date_of_birth: e.target.value })} disabled={loading} /></Field>
               <Field label="Preferred Staff" error={staffQ.isError ? "Unable to load staff. Please retry." : undefined}>
                 <Box borderWidth="1px" rounded="md" p="2" maxH="180px" overflowY="auto">

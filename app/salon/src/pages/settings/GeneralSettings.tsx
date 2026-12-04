@@ -1,5 +1,5 @@
 ﻿import { useEffect, useState } from "react";
-import { Box, Button, Card, Container, Flex, Grid, Heading, HStack, Input, NativeSelect, Skeleton, Stack, Switch, Text } from "@chakra-ui/react";
+import { Box, Button, Card, Container, Flex, Grid, Heading, HStack, Input, NativeSelect, Skeleton, Stack, Switch, Text, Badge } from "@chakra-ui/react";
 import { useNavigate } from "react-router-dom";
 import { LuArrowLeft, LuCheck, LuCopy } from "react-icons/lu";
 import { toaster } from "@/components/ui/toaster";
@@ -80,7 +80,7 @@ export default function GeneralSettings() {
 
       <Card.Root><Card.Body><Stack gap="4"><Heading size="md">Basic Information</Heading>
         <Grid templateColumns={{ base:"1fr", md:"repeat(2,1fr)" }} gap="4">
-          <Box><Text fontSize="sm" mb="1">Salon Name</Text><Input value={settings.salon_name} onChange={(e)=>setSettings({...settings,salon_name:e.target.value})} /><Text fontSize="xs" color="fg.muted">Changing your salon name updates your salon URL prefix (subdomain) to match.</Text></Box>
+          <Box><Text fontSize="sm" mb="1">Salon Name</Text><Input value={settings.salon_name} onChange={(e)=>setSettings({...settings,salon_name:e.target.value})} /><Badge colorScheme="red" fontSize="xs" mt="1" borderRadius="md">Warning: Changing your salon name updates your salon URL (subdomain). Old public booking links, staff login links, and customer setup links using the old subdomain will stop working.</Badge></Box>
           <Box><Text fontSize="sm" mb="1">Email</Text><Input type="email" value={settings.email} onChange={(e)=>setSettings({...settings,email:e.target.value})} /></Box>
           <Box><Text fontSize="sm" mb="1">Phone</Text><Input value={settings.phone} onChange={(e)=>setSettings({...settings,phone:e.target.value})} /></Box>
           <Box><Text fontSize="sm" mb="1">Country</Text><NativeSelect.Root><NativeSelect.Field value={settings.country_code || "NG"} onChange={(e)=>{ const c = COUNTRIES.find((x)=>x.code===e.target.value); setSettings({...settings, country_code: e.target.value, ...(c ? { currency: c.currency_code } : {})}); }}>{COUNTRIES.map((c)=><option key={c.code} value={c.code}>{c.name} ({c.dial_code})</option>)}</NativeSelect.Field><NativeSelect.Indicator /></NativeSelect.Root></Box>
