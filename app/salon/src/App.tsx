@@ -48,7 +48,7 @@ import GeneralSettings from "@/pages/settings/GeneralSettings";
 import CommissionSettings from "@/pages/settings/CommissionSettings";
 import FinancialSettings from "@/pages/settings/FinancialSettings";
 import OperationalSettings from "@/pages/settings/OperationalSettings";
-import BillingSettings from "@/pages/BillingPage";
+import BillingPage from "@/pages/BillingPage";
 import BillingCallbackPage from "@/pages/BillingCallbackPage";
 import NotificationSettings from "@/pages/settings/NotificationSettings";
 import EmailTemplatesSettings from "@/pages/settings/EmailTemplatesSettings";
@@ -158,7 +158,7 @@ export default function App() {
             <Route path="/settings/commission" element={<RoleRoute roles={["owner","admin"]}><CommissionSettings /></RoleRoute>} />
             <Route path="/settings/financial" element={<RoleRoute roles={["owner","admin"]}><FinancialSettings /></RoleRoute>} />
             <Route path="/settings/operational" element={<RoleRoute roles={["owner","admin"]}><OperationalSettings /></RoleRoute>} />
-            <Route path="/billing" element={<RoleRoute roles={["owner","admin"]}><BillingSettings /></RoleRoute>} />
+            <Route path="/billing" element={<RoleRoute roles={["owner","admin"]}><BillingPage /></RoleRoute>} />
             <Route path="/settings/billing" element={<Navigate to="/billing" replace />} />
             <Route path="/settings/notifications" element={<RoleRoute roles={["owner","admin"]}><NotificationSettings /></RoleRoute>} />
             <Route path="/settings/email-templates" element={<RoleRoute roles={["owner","admin"]}><EmailTemplatesSettings /></RoleRoute>} />
