@@ -7,7 +7,7 @@ interface SettingsStore {
   setSettings: (settings: TenantSettingsData | null) => void;
 }
 
-export const useSettingsStore = createStore(
+export const useSettingsStore = createStore<SettingsStore>(
   "settings-store",
   (set) => ({
     settings: null,

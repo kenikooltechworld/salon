@@ -25,6 +25,7 @@ export interface User {
   first_name: string;
   last_name: string;
   phone?: string | null;
+  country_code?: string | null;
   role: string;
   status: string;
   email_verified?: boolean;

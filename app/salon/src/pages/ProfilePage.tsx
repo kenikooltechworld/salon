@@ -127,8 +127,8 @@ export default function ProfilePage() {
             </Grid>
             <Box><Text mb="1" fontSize="sm">Email Address</Text><Input type="email" value={profile.email} disabled /><Text fontSize="xs" color="fg.muted">Email cannot be changed here. Use Account Settings to change email.</Text></Box>
             <Box><Text mb="1" fontSize="sm">Phone Number</Text>
-              <NativeSelect.Root value={profile.country_code} onChange={(e) => setProfile({ ...profile, country_code: e.target.value })}>
-                <NativeSelect.Field>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name} ({c.dial_code})</option>)}</NativeSelect.Field>
+              <NativeSelect.Root>
+                <NativeSelect.Field value={profile.country_code} onChange={(e) => setProfile({ ...profile, country_code: e.target.value })}>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name} ({c.dial_code})</option>)}</NativeSelect.Field>
                 <NativeSelect.Indicator />
               </NativeSelect.Root>
               <Input type="tel" value={profile.phone} placeholder={`${COUNTRIES.find((c) => c.code === profile.country_code)?.dial_code || COUNTRIES[0].dial_code} 123 456 7890`} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} disabled={saving} borderColor={errors.phone ? "red.500" : undefined} /><Text fontSize="xs" color="red.500" mt="1">{errors.phone}</Text></Box>
@@ -147,8 +147,8 @@ export default function ProfilePage() {
               <Box><Text mb="1" fontSize="sm">Salon/Business Name</Text><Input value={business.salon_name} onChange={(e) => setBusiness({ ...business, salon_name: e.target.value })} disabled={saving} borderColor={errors.salon_name ? "red.500" : undefined} /><Text fontSize="xs" color="red.500" mt="1">{errors.salon_name}</Text></Box>
               <Box><Text mb="1" fontSize="sm">Business Email</Text><Input type="email" value={business.email} onChange={(e) => setBusiness({ ...business, email: e.target.value })} disabled={saving} borderColor={errors.email ? "red.500" : undefined} /><Text fontSize="xs" color="red.500" mt="1">{errors.email}</Text></Box>
               <Box><Text mb="1" fontSize="sm">Business Phone</Text>
-                <NativeSelect.Root value={businessCountryCode} onChange={(e) => setBusinessCountryCode(e.target.value)}>
-                  <NativeSelect.Field>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name} ({c.dial_code})</option>)}</NativeSelect.Field>
+                <NativeSelect.Root>
+                  <NativeSelect.Field value={businessCountryCode} onChange={(e) => setBusinessCountryCode(e.target.value)}>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name} ({c.dial_code})</option>)}</NativeSelect.Field>
                   <NativeSelect.Indicator />
                 </NativeSelect.Root>
                 <Input type="tel" value={business.phone} placeholder={`${COUNTRIES.find((c) => c.code === businessCountryCode)?.dial_code || COUNTRIES[0].dial_code} 123 456 7890`} onChange={(e) => setBusiness({ ...business, phone: e.target.value })} disabled={saving} borderColor={errors.phone ? "red.500" : undefined} /><Text fontSize="xs" color="red.500" mt="1">{errors.phone}</Text></Box>

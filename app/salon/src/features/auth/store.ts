@@ -15,7 +15,7 @@ const initialState: AuthState = {
   initialized: false,
 };
 
-export const useAuthStore = createStore(
+export const useAuthStore = createStore<AuthStore>(
   "auth-store",
   (set) => ({
     ...initialState,

@@ -1,40 +1,31 @@
-import { create as zustandCreate, StateCreator } from "zustand";
+import { create as zustandCreate } from "zustand";
+import type { StateCreator } from "zustand";
 import { persist, subscribeWithSelector } from "zustand/middleware";
+import type { PersistOptions } from "zustand/middleware";
 
 /**
- * createStore: A wrapper around zustand.create that automatically applies:
- *  - subscribeWithSelector for selector memoization
- *  - persist middleware for localStorage persistence (opt-out via `persist: false`)
+ * createStore applies persistence by default. Non-persisted stores use
+ * subscribeWithSelector for selector-based subscriptions.
  *
  * Usage:
- *   const useStore = createStore("my-store", (set, get) => ({ ... }));
- *   // or with persist config:
- *   const useStore = createStore("my-store", { name: "my-store-storage }, (set, get) => ({ ... }));
+ *   const useStore = createStore<MyState>("my-store", (set, get) => ({ ... }));
+ *   const useTransientStore = createStore<MyState>("transient-store", creator, { persist: false });
  */
 export function createStore<T extends object>(
   name: string,
   creator: StateCreator<T>,
-  options: {
-    persist?: boolean;
-    storage?: Storage;
-    partialize?: (state: T) => Partial<T>;
-    [key: string]: any;
-  } = {}
+  options: Omit<PersistOptions<T, Partial<T>>, "name"> & { persist?: boolean } = {}
 ) {
-  // Apply subscribeWithSelector for better selector performance
-  const enhancedCreator = subscribeWithSelector(creator);
+  const { persist: shouldPersist = true, ...persistOptions } = options;
 
-  // Apply persist middleware if requested (default: true for backward compat)
-  if (options.persist === false) {
-    return zustandCreate<T>(enhancedCreator);
+  if (!shouldPersist) {
+    return zustandCreate<T>()(subscribeWithSelector(creator));
   }
 
-  const persistOptions: ConstructorParameters<typeof persist>[1] = {
+  const configuredPersistOptions: PersistOptions<T, Partial<T>> = {
     name,
-    ...options,
+    ...persistOptions,
   };
 
-  return zustandCreate<T>()(
-    persist(enhancedCreator, persistOptions)
-  );
+  return zustandCreate<T>()(persist(creator, configuredPersistOptions));
 }

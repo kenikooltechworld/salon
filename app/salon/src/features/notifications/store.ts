@@ -69,7 +69,7 @@ export function matchesFilters(n: NotificationItem, filters: NotificationFilters
   return !t.startsWith("service") && !t.startsWith("appointment") && !t.startsWith("commission");
 }
 
-export const useNotificationStore = createStore(
+export const useNotificationStore = createStore<NotificationState>(
   "notifications-store",
   (set, get) => ({
   items: [],
