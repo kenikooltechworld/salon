@@ -8,7 +8,7 @@ from fastapi import Depends, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.lib.deps import db_session, get_current_user
+from app.lib.deps import db_session, get_current_user, require_roles
 from app.models.notification import Notification
 from app.models.pricing_plan import PricingPlan
 from app.models.staff import Staff
@@ -155,9 +155,11 @@ async def check_soft_gate(session: AsyncSession, tenant_id: uuid.UUID, feature: 
         )
 
 
-def require_plan_access(feature: str):
+def require_plan_access(feature: str, roles: tuple[str, ...] | None = None):
+    user_dependency = require_roles(*roles) if roles else get_current_user
+
     async def _dep(
-        current_user: User = Depends(get_current_user),
+        current_user: User = Depends(user_dependency),
         session: AsyncSession = Depends(db_session),
     ) -> User:
         await check_hard_gate(session, current_user.tenant_id, feature)

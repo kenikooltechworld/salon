@@ -49,6 +49,13 @@ function formatFeatureLabel(key: string) {
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+const BOOLEAN_FEATURE_LABELS: Record<string, string> = {
+  includes_booking_management: "Booking management",
+  includes_client_management: "Client management",
+  includes_mobile_access: "Mobile access",
+  includes_basic_analytics: "Basic analytics",
+};
+
 function planFeatures(plan: BillingPlan) {
   if (Array.isArray(plan.features)) {
     return plan.features.filter((feature) => feature.trim().length > 0);
@@ -64,12 +71,13 @@ function planFeatures(plan: BillingPlan) {
       features.push(value === null ? "Unlimited clients" : `${value.toLocaleString()} clients`);
     } else if (key === "max_locations" && typeof value === "number") {
       features.push(`${value} location${value === 1 ? "" : "s"}`);
-    } else if (key === "sms_monthly_limit" && typeof value === "number") {
+    } else if (key === "sms_monthly_limit" && typeof value === "number" && value > 0) {
       features.push(`${value.toLocaleString()} SMS notifications/month`);
     } else if (key === "support_level" && typeof value === "string") {
       features.push(`${formatFeatureLabel(value)} support`);
     } else if (typeof value === "boolean" && value) {
-      features.push(formatFeatureLabel(key.replace(/^has_/, "")));
+      if (BOOLEAN_FEATURE_LABELS[key]) features.push(BOOLEAN_FEATURE_LABELS[key]);
+      else if (key.startsWith("has_")) features.push(formatFeatureLabel(key.slice(4)));
     } else if (typeof value === "string" && value.trim()) {
       features.push(`${formatFeatureLabel(key)}: ${value}`);
     }

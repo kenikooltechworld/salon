@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.controllers.customer_controller import CustomerController
 from app.lib.deps import db_session, get_current_user, require_roles
+from app.api.deps import require_plan_access
 from app.models.user import User
 from app.schemas.customer import CustomerCreate, CustomerListResponse, CustomerRead, CustomerUpdate
 
@@ -36,7 +37,7 @@ async def list_customers(
 @router.post("", response_model=CustomerRead, status_code=status.HTTP_201_CREATED)
 async def create_customer(
     data: CustomerCreate,
-    current_user: User = Depends(require_roles("owner", "admin", "manager", "staff")),
+    current_user: User = Depends(require_plan_access("clients", roles=("owner", "admin", "manager", "staff"))),
     session: AsyncSession = Depends(db_session),
 ):
     controller = CustomerController(session)

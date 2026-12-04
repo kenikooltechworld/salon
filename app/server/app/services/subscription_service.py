@@ -15,12 +15,19 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_FREE_FEATURES = {
     "max_staff_count": 1,
+    "max_clients": 100,
+    "max_locations": 1,
+    "sms_monthly_limit": 0,
     "has_pos": False,
     "has_api_access": False,
     "has_advanced_reports": False,
     "has_multi_location": False,
     "has_white_label": False,
     "support_level": "email",
+    "includes_booking_management": True,
+    "includes_client_management": True,
+    "includes_mobile_access": True,
+    "includes_basic_analytics": True,
 }
 
 
@@ -30,10 +37,11 @@ class SubscriptionService:
         result = await session.execute(select(PricingPlan).where(PricingPlan.tier_level == 0))
         plan = result.scalar_one_or_none()
         if plan:
+            plan.features = dict(DEFAULT_FREE_FEATURES)
             if trial_days and plan.trial_days != trial_days:
                 plan.trial_days = trial_days
                 plan.is_trial_plan = True
-                await session.flush()
+            await session.flush()
             return plan
 
         plan = PricingPlan(

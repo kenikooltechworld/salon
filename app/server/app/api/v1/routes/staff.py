@@ -7,6 +7,7 @@ from fastapi import APIRouter, Body, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.controllers.staff_controller import StaffController
+from app.api.deps import require_plan_access
 from app.lib.deps import db_session, get_current_user, require_roles
 from app.models.user import User
 from app.schemas.staff import StaffCreate, StaffListResponse, StaffRead, StaffUpdate
@@ -29,7 +30,7 @@ async def list_staff(
 @router.post("", response_model=StaffRead, status_code=status.HTTP_201_CREATED)
 async def create_staff(
     data: StaffCreate,
-    current_user: User = Depends(require_roles("owner", "admin", "manager")),
+    current_user: User = Depends(require_plan_access("staff", roles=("owner", "admin", "manager"))),
     session: AsyncSession = Depends(db_session),
 ):
     controller = StaffController(session)

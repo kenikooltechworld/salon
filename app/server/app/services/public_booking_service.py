@@ -13,6 +13,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.deps import check_soft_gate, get_tenant_tier_level
 from app.models.appointment import Appointment
 from app.models.appointment_history import AppointmentHistory
 from app.models.customer import Customer
@@ -295,6 +296,8 @@ async def submit_review(self, tenant_id: uuid.UUID, booking_id: uuid.UUID, ratin
         existing = result.scalar_one_or_none()
         if existing:
             return existing
+        tier_level = await get_tenant_tier_level(self.session, tenant_id)
+        await check_soft_gate(self.session, tenant_id, "clients", tier_level)
         parts = (name or "").strip().split(None, 1)
         first = parts[0] if parts else "Guest"
         last = parts[1] if len(parts) > 1 else "Customer"

@@ -6,7 +6,7 @@
 |---------|------|----------------|---------------|---------------------|-----------------|-------------------|
 | **Staff Members** | 1 | 3 | 5 | 10 | 25 | 50 |
 | **Locations** | 1 | 1 | 1 | 1 | 2 | 3 |
-| **Bookings/Month** | 50 | Unlimited | Unlimited | Unlimited | Unlimited | Unlimited |
+| **Bookings/Month** | Unlimited | Unlimited | Unlimited | Unlimited | Unlimited | Unlimited |
 | **Clients** | 100 | 500 | 1,000 | 2,000 | Unlimited | Unlimited |
 | **SMS/Month** | 0 | 100 | 300 | 500 | 2,000 | 5,000 |
 | **Trial Days** | N/A | 15 | 15 | 15 | 15 | 15 |
